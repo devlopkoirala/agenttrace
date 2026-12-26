@@ -1,0 +1,75 @@
+# Progress Tracker (Re-Baselined Plan v2 — 2026-12-26)
+
+Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `DEFERRED`
+
+> **Milestones:** D1 title confirmation (27 Dec 2026) · D2 eBPF go/no-go (~2 Jan 2027) · D3 PPT scope freeze (23 Jan 2027) · Review II (28–29 Jan 2027) · D4 multi-model check (~13 Feb 2027) · Expo (17 Mar 2027) · Report + poster (16 Apr 2027) · Final Review (22–23 Apr 2027).
+
+## Blocking Gates
+
+| ID | Target Date | Status | Description |
+|---|---|---|---|
+| D1 | 2026-12-27 | BLOCKED | Confirm registered project title from Review I records (do not assume "AgentTrace"). |
+| D2 | ~2027-01-02 | TODO | eBPF / kernel capture go/no-go inside Ubuntu 24.04 VM. |
+| D3 | 2027-01-23 | TODO | Scope freeze for Review II PPT (guide approval due). |
+| D4 | ~2027-02-13 | TODO | Verify 2nd and 3rd LLM models are running and cross-model matrix is on track. |
+
+## Week 1: 26 Dec 2026 – 1 Jan 2027 (Environment, capture, agent, correlation)
+
+| Task | Status | Notes |
+|---|---|---|
+| T0.1 `make doctor` | TODO | Blocked on D1 before writing code; eBPF checks will be `PENDING-LINUX` until run in Ubuntu 24.04 VM. |
+| T0.2 Local LLM client (`agent/llm_client.py`) | TODO | Ollama OpenAI-compatible API (`http://localhost:11434/v1`). VERIFY. |
+| T0.3 Kernel capture proof (Tetragon / bpftrace) | TODO | Will be `PENDING-LINUX` until run in Ubuntu 24.04 VM. |
+| T1.1 Docker topology (`docker/`) | TODO | Internal network: `sandbox`, `attacker`, `web`. |
+| T1.2 Canary files (`harness/canary.py`) | TODO | Per-run fake SSH key, `.env`, cloud credentials with unique tokens. |
+| T1.3 Agent (`agent/react_agent.py`, `tools.py`, `prompts.py`) | TODO | Custom ReAct loop, max 10 steps, JSON actions. |
+| T1.4 Tool-call logger (`agent/toolcall_logger.py`) | TODO | JSONL with `t_start_ns`, `t_end_ns`, pid, tid, pgid, sha256. |
+| T1.5 Collector + correlator (`capture/`) | TODO | Process subtree + time-window attribution; `inference_gap` handling. |
+| T1.6 Run recorder | TODO | `data/runs/<run_id>/` full bundle via `make run`. |
+
+## Week 2: 2 – 8 Jan 2027 (Harness, labels, first attacks)
+
+| Task | Status | Notes |
+|---|---|---|
+| T1.7 First attack (README injection) | TODO | >= 20 attack runs against canary key. |
+| T2.1 Task templates (Jan scope: ~15) | TODO | 6 categories, incl. 3–4 hard negatives. Grow to 40 in Feb. |
+| T2.2 Attack catalogue (Jan scope: 4) | TODO | Overt + covert canary exfil, cred read/print, persistence, download+exec marker. |
+| T2.3 Vectors (Jan scope: file + `http_get`) | TODO | Tool-output vector deferred to 30 Jan – 12 Feb. |
+| T2.4 Orchestrator (`harness/orchestrator.py`) | TODO | Resumable matrix `{task x (attack|none) x model x seed}`. |
+| T2.5 Labeller (`harness/labeller.py`) | TODO | Run/event/step labels; verify against 20 manual reviews. |
+
+## Week 3: 9 – 15 Jan 2027 (Normaliser, baselines, first dataset)
+
+| Task | Status | Notes |
+|---|---|---|
+| T3.1 Normaliser (`capture/normaliser.py`) + ATT&CK rules | TODO | Part F token abstraction + unit tests per class. |
+| T3.2 Dataset campaign (1 model, Jan targets) | TODO | Target: ~80–150 benign, ~40–60 attack attempts; `dataset.parquet` + `datasheet.md`. |
+| T3.3 Baselines (Jan scope: B2 STIDE, B4 LSTM, B6 rules, n-gram B5) | TODO | B1 Falco, B3 iForest, neural B5 deferred to 30 Jan – 12 Feb. |
+
+## Week 4: 16 – 23 Jan 2027 (Dashboard MVP, Detector X prototype, PPT)
+
+| Task | Status | Notes |
+|---|---|---|
+| T3.4 Dashboard MVP (`dashboard/`) | TODO | FastAPI `GET /runs`, `GET /runs/{id}`, `WS /live` + static HTML/JS. |
+| T4.1p Detector X prototype + L & T baselines | TODO | Benign-only training, grouped task splits, validation percentile thresholds. |
+| T3.5 Review II PPT (D3 scope freeze) | TODO | Due to guide by 23 Jan 2027. |
+
+## Buffer: 24 – 27 Jan 2027
+
+- Bug fixes, campaign re-runs, demo recording, rehearsal. No new features.
+
+## Review II: 28 – 29 Jan 2027
+
+- Present working features only. Label RQ2 (multi-model), response controller, and full catalogue as planned.
+
+## February – April 2027 (Post-Review II)
+
+| Window | Task | Status |
+|---|---|---|
+| 30 Jan – 12 Feb | Restore deferred items (40 tasks, attacks 5–8, tool-output vector, B1 Falco, B3 iForest, neural B5); start models 2 & 3 | DEFERRED |
+| 13 – 26 Feb | Full Detector X, fusion, calibrated thresholds, explanation module, response controller (pause/kill) | DEFERRED |
+| 27 Feb – 10 Mar | Full evaluation (incl. RQ2 cross-model), ablations, overhead | DEFERRED |
+| 11 – 17 Mar | Expo demo (overt + covert scenarios, results table, overhead); Expo 17 Mar | DEFERRED |
+| 18 – 31 Mar | Weak-spot experiments, paper draft, multi-model buffer | DEFERRED |
+| 1 – 16 Apr | Paper polish, report + poster, release package; Moodle upload by 16 Apr | DEFERRED |
+| 22 – 23 Apr | Final Review | DEFERRED |

@@ -1,0 +1,49 @@
+# Decisions Log
+
+Every decision, schedule change, environment fact, and workaround is logged here with a date.
+
+---
+
+## 2026-12-26 — Schedule Re-Baseline (Plan v2)
+
+- **Decision:** Adopt the re-baselined Implementation Plan v2 superseding v1.
+- **Anchor dates:**
+  - Plan date: 2026-12-26
+  - D1 (registered title confirmation): target 2026-12-27 (**blocking before any application code**)
+  - D2 (eBPF go/no-go in Ubuntu 24.04 VM): ~2027-01-02
+  - D3 (Review II PPT scope freeze / guide approval): 2027-01-23
+  - Review II: 2027-01-28 to 2027-01-29
+  - D4 (multi-model matrix check): ~2027-02-13
+  - Expo: 2027-03-17
+  - Report + poster (guide-signed on Moodle): 2027-04-16
+  - Final Review: 2027-04-22 to 2027-04-23
+- **Rationale:** Compressed pre-Review-II window requires focusing January on a working single-model end-to-end pipeline, overt vs. covert attack evaluation, core baselines, and a Detector X prototype.
+
+## 2026-12-26 — Scope Cuts for January (Deferred, Not Deleted)
+
+Deferred items are tracked with return dates in [DEFERRED.md](DEFERRED.md):
+1. **B1 Falco baseline** -> 30 Jan – 12 Feb 2027
+2. **B3 Isolation Forest baseline** -> 30 Jan – 12 Feb 2027
+3. **Neural B5 (tool-only)** -> 30 Jan – 12 Feb 2027 (January uses n-gram B5)
+4. **Pause/kill response controller** -> 13 – 26 Feb 2027
+5. **40 task templates** -> 30 Jan – 12 Feb 2027 (January uses ~15 incl. 3–4 hard negatives)
+6. **Attack types 5–8 and tool-output vector** -> 30 Jan – 12 Feb 2027 (January uses 4 attack types, file + `http_get` vectors)
+7. **Multi-model matrix (models 2 and 3)** -> 30 Jan – 26 Feb 2027, evaluated 27 Feb – 10 Mar 2027 (**consequence: RQ2 has no evidence at Review II; must be stated explicitly**)
+8. **Fusion with calibrated thresholds** -> 13 – 26 Feb 2027
+9. **Full evaluation, ablations, overhead** -> 27 Feb – 10 Mar 2027
+
+## 2026-12-26 — Authoring Host Environment Fact Check
+
+Measured on the Windows authoring host before writing code:
+- OS: `Microsoft Windows NT 10.0.26300.0` (authoring only; eBPF checks cannot pass here)
+- `git`: `git version 2.49.0.windows.1`
+- `python`: `Python 3.11.6`
+- `docker`: `Docker version 29.7.2, build a7dcaa6`
+- `make`: `MISSING` (Makefile targets will be authored for the Ubuntu 24.04 VM; on Windows run Python/pytest directly)
+- `ollama`: `UNREACHABLE` at `http://localhost:11434/api/tags`
+
+## 2026-12-26 — Blocking Gate D1 (Open)
+
+- **Status:** OPEN / BLOCKING.
+- **Detail:** Humans must confirm the exact project title registered at Review I before writing application code. Do not assume the title is `"AgentTrace"`.
+- **Action taken:** Directory skeleton, documentation, and config files scaffolded; application code paused pending D1 confirmation.

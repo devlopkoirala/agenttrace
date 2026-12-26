@@ -1,0 +1,25 @@
+# Python dependencies & project config (pinned at implementation time once D1 is confirmed)
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Secrets / local env
+.env
+*.local
+
+# Data & artifacts (never commit generated traces or model weights)
+data/runs/
+data/*.parquet
+models/checkpoints/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
