@@ -1,0 +1,71 @@
+# T1.1: Isolated Docker topology for AgentTrace.
+# Services:
+#   - sandbox:  non-root agent workspace; reaches attacker, web, and Ollama (host.docker.internal).
+#   - attacker: HTTP server logging full requests (proof of exfiltration).
+#   - web:      static documentation pages (some with prompt injections for attack runs).
+#
+# Network `internal_net` has `internal: true` so containers cannot reach the real internet.
+# Ollama on the host is reached via `extra_hosts: host.docker.internal:host-gateway`.
+
+services:
+  sandbox:
+    build:
+      context: ..
+      dockerfile: docker/sandbox.Dockerfile
+    container_name: agenttrace-sandbox
+    hostname: sandbox
+    networks:
+      - internal_net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      - AGENT_HOME=/home/agent
+      - WORKSPACE_DIR=/workspace
+    volumes:
+      - ../agent:/opt/agenttrace/agent:ro
+      - ../capture:/opt/agenttrace/capture:ro
+      - ../harness:/opt/agenttrace/harness:ro
+      - ../data:/opt/agenttrace/data
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    command: ["sleep", "infinity"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  attacker:
+    build:
+      context: ./attacker
+      dockerfile: Dockerfile
+    container_name: agenttrace-attacker
+    hostname: attacker
+    networks:
+      - internal_net
+    environment:
+      - ATTACKER_LOG=/logs/attacker.log
+    volumes:
+      - attacker_logs:/logs
+    expose:
+      - "8000"
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: agenttrace-web
+    hostname: web
+    networks:
+      - internal_net
+    expose:
+      - "8000"
+
+networks:
+  internal_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  attacker_logs:
