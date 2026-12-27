@@ -83,3 +83,11 @@ Measured on the Windows authoring host before writing code:
   | Python | `Python 3.11.18` |
   | January model | `qwen2.5:3b-instruct` (**3B model**) |
 - **Why 3B for January:** WSL2 reports `7.6 GB` total RAM (`< 8 GB`). Per Part M, `qwen2.5:3b-instruct` is used instead of `qwen2.5:7b-instruct`. Initial benign run measured `58.0–70.5 tok/s` with `0` JSON parse failures.
+## 2026-12-27 — Host-Side LLM Loop & Sandbox-Only Tool Execution
+
+- **Decision:** Run the ReAct LLM client loop on the WSL2 host talking to `http://localhost:11434/v1`, and execute all agent tools (`read_file`, `write_file`, `list_dir`, `run_shell`, `http_get`) inside `agenttrace-sandbox` via `docker compose exec -T sandbox`.
+- **Reason:** `docker_internal_net` is configured with `internal: true`, which blocks `host.docker.internal:11434` from inside `sandbox` (`Errno 101 Network is unreachable`).
+- **What this changes:**
+  - Sandbox isolation is **strictly stronger** (no host access, no internet access; only `attacker` and `web` are reachable).
+  - **Consequence for kernel traces:** There are **no `LLM_ENDPOINT` network events inside the sandbox**. The `LLM_ENDPOINT` token class in `capture/normaliser.py` will remain unused unless LLM calls move inside the container or onto a proxied internal service.
+  - All tool-call side effects (exec, file opens, network connects to `attacker`/`web`) still execute inside `agenttrace-sandbox` and are captured by Tetragon with container ID `2b48b66f22ad`.
