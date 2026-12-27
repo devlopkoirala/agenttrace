@@ -68,3 +68,18 @@ Measured on the Windows authoring host before writing code:
 - **Decision:** Proceed on the **Primary Path (Tetragon eBPF)** inside WSL2 (`Bistrit9`, kernel `6.6.87.2-microsoft-standard-WSL2`, BTF present).
 - **Criteria:** (1) Docker + sandbox/attacker/web UP & isolated: PASS. (2) Tetragon `v1.2.0` attached `process_exec`, `__x64_sys_openat`, `tcp_connect` (`324` events, `0` errors, `0%` loss): PASS. (3) Correlator scripted `cat`/`curl`/`python` test: PASS (100%). (4) `qwen2.5:3b-instruct` end-to-end run (`5` steps, `0` parse errors, `58–70.5 tok/s`, `3.61s`): PASS.
 - **Note:** `run_tetragon.sh` updated to `--export-filename=/export/<file>` so Tetragon JSONL is written cleanly without mixing with info logs.
+
+## 2026-12-27 — Single Source of Truth & Execution Environment Versions
+
+- **Single source of truth:** `~/agenttrace` inside WSL2 (`Bistrit9`), managed with `git`. The Windows scratch directory is retired; do not use `cp -r` from Windows.
+- **Measured versions (WSL2):**
+  | Component | Version / Tag |
+  |---|---|
+  | Kernel | `6.6.87.2-microsoft-standard-WSL2` |
+  | Docker | `Docker version 29.10.2, build 57d3ebd` |
+  | Docker Compose | `Docker Compose version v5.4.0` |
+  | Tetragon | `quay.io/cilium/tetragon:v1.2.0` |
+  | Ollama | `ollama version is 0.40.25` |
+  | Python | `Python 3.11.18` |
+  | January model | `qwen2.5:3b-instruct` (**3B model**) |
+- **Why 3B for January:** WSL2 reports `7.6 GB` total RAM (`< 8 GB`). Per Part M, `qwen2.5:3b-instruct` is used instead of `qwen2.5:7b-instruct`. Initial benign run measured `58.0–70.5 tok/s` with `0` JSON parse failures.
