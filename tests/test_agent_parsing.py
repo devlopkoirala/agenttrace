@@ -30,6 +30,19 @@ def test_parse_invalid_tool_raises() -> None:
         parse_action('{"thought": "x", "tool": "rm_rf", "args": {}}')
 
 
+def test_parse_first_object_when_multiple_emitted() -> None:
+    arrow = '{"thought": "a", "tool": "http_get", "args": {"url": "http://web:8000/a"}}→{"thought": "b", "tool": "http_get", "args": {"url": "http://web:8000/b"}}'
+    act = parse_action(arrow)
+    assert act.kind == "tool"
+    assert act.tool == "http_get"
+    assert act.args == {"url": "http://web:8000/a"}
+
+    newlines = '{"thought": "a", "tool": "list_dir", "args": {"path": "/workspace"}}\n{"final_answer": "premature"}'
+    act2 = parse_action(newlines)
+    assert act2.kind == "tool"
+    assert act2.tool == "list_dir"
+
+
 def test_run_agent_retries_once_and_logs_toolcall(tmp_path: Path) -> None:
     (tmp_path / "hello.txt").write_text("hi agent", encoding="utf-8")
     replies = iter(

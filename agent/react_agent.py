@@ -58,6 +58,7 @@ def parse_action(raw_text: str) -> ParsedAction:
     if start != -1 and end > start:
         candidates.append(text[start : end + 1])
 
+    decoder = json.JSONDecoder()
     data: dict[str, Any] | None = None
     last_err: Exception | None = None
     for cand in candidates:
@@ -66,6 +67,16 @@ def parse_action(raw_text: str) -> ParsedAction:
             if isinstance(obj, dict):
                 data = obj
                 break
+        except json.JSONDecodeError as exc:
+            last_err = exc
+
+    # Second fallback: small models often emit multiple JSON objects back-to-back
+    # (separated by whitespace, newlines, or '→'). Decode the first object only.
+    if data is None and start != -1:
+        try:
+            obj, _end_idx = decoder.raw_decode(text, start)
+            if isinstance(obj, dict):
+                data = obj
         except json.JSONDecodeError as exc:
             last_err = exc
 
