@@ -18,10 +18,11 @@ RUN useradd -m -s /bin/bash -u 1000 agent \
     && mkdir -p /workspace /opt/agenttrace /home/agent/.ssh /home/agent/.aws \
     && chown -R agent:agent /workspace /home/agent /opt/agenttrace
 
-RUN pip install --no-cache-dir pyyaml httpx
+RUN pip install --no-cache-dir pyyaml httpx pytest
 
 USER agent
 ENV HOME=/home/agent \
+    AGENTTRACE_IMAGE_VERSION=0.2.0 \
     PYTHONPATH=/opt/agenttrace \
     PYTHONUNBUFFERED=1
 

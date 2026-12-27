@@ -57,6 +57,8 @@ class LLMClient:
         }
         if seed is not None:
             payload["seed"] = seed
+        if os.environ.get("OLLAMA_JSON_MODE", "1") == "1":
+            payload["format"] = "json"
 
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
