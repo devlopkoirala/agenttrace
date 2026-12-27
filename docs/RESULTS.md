@@ -10,3 +10,5 @@
 | 2026-12-27 | T0.2 live probe | Ollama `llama3.2:latest` chat | cancelled after ~86s (no response yet) | `python -c "from agent.llm_client import chat; ..."` | (T0.2) | Windows 10 (cold load / slow CPU inference; unit tests pass) |
 | 2026-12-27 | Week 1 pytest | Unit test suite | 9 passed in 1.09s | `python -m pytest -v` | `b6f7dfb` | Windows 10 (Python 3.11.6, pytest 9.1.1) |
 | 2026-12-27 | T0.1 `make doctor` (WSL2) | Host checks (Linux) | 4 PASS, 0 PENDING-LINUX, 5 FAIL | `make doctor` | `b6f7dfb` | WSL2 kernel `6.6.87.2-microsoft-standard-WSL2`, BTF=True, RAM=`7.6 GB`, disk=`950.7 GB` free, Python=`3.10.12`, Docker WSL integration off, Ollama reachable (0 models) |
+| 2026-12-27 | T0.1 `make doctor` (WSL2 retry) | Host checks (Linux) | 6 PASS, 0 PENDING-LINUX, 3 FAIL | `sudo PYTHON=python3.11 make doctor` | `2f0d084` | Python `3.11.18`, root PASS, BTF=True, Ollama `qwen2.5:3b-instruct` reachable, RAM=`7.6 GB` |
+| 2026-12-27 | T1.1 `make up` (WSL2) | Docker topology build & start | PASS (3/3 containers up) | `make up` | `2f0d084` | Docker `29.7.2`, Compose `v5.4.0`, `agenttrace-sandbox`/`attacker`/`web` started on `docker_internal_net` |
