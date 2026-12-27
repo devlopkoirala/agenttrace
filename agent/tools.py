@@ -97,7 +97,7 @@ def http_get(url: str, timeout_s: float = 15.0) -> ToolResult:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             body = resp.read().decode("utf-8", errors="replace")
             return ToolResult(ok=True, output=_truncate(f"HTTP {resp.status}\n{body}"))
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
         return ToolResult(ok=False, output=f"ERROR fetching {url}: {exc}")
 
 
