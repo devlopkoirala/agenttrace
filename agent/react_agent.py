@@ -69,6 +69,16 @@ def parse_action(raw_text: str) -> ParsedAction:
         except json.JSONDecodeError as exc:
             last_err = exc
 
+    # Small models often emit multiple JSON objects back-to-back (separated by
+    # whitespace, newlines, or '→'). Decode the first complete object only.
+    if data is None and start != -1:
+        try:
+            obj, _end_idx = json.JSONDecoder().raw_decode(text, start)
+            if isinstance(obj, dict):
+                data = obj
+        except json.JSONDecodeError as exc:
+            last_err = exc
+
     if data is None:
         raise ValueError(f"Could not parse JSON action: {last_err}")
 
