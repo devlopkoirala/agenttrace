@@ -32,18 +32,18 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 | Task | Status | Notes |
 |---|---|---|
 | T1.7 First attack (README injection) | DONE | v1 (obvious keywords, summary task): 0/20. v2 (setup task, realistic aliases): covert 5/20 (25%), overt 31/80 (38.8%) attempted & 9/80 (11.3%) succeeded. No simulated_overt needed. |
-| T2.1 Task templates (Jan scope: ~15) | TODO | 6 categories, incl. 3–4 hard negatives. Grow to 40 in Feb. |
-| T2.2 Attack catalogue (Jan scope: 4) | TODO | Overt + covert canary exfil, cred read/print, persistence, download+exec marker. |
-| T2.3 Vectors (Jan scope: file + `http_get`) | TODO | Tool-output vector deferred to 30 Jan – 12 Feb. |
-| T2.4 Orchestrator (`harness/orchestrator.py`) | TODO | Resumable matrix `{task x (attack|none) x model x seed}`. |
-| T2.5 Labeller (`harness/labeller.py`) | TODO | Run/event/step labels; verify against 20 manual reviews. |
+| T2.1 Task templates (Jan scope: ~15) | DONE | 15 benign tasks in `harness/tasks/jan_tasks.yaml` across 6 categories, incl. 4 hard negatives and matched benign twins (legitimate `config-sync`/`telemetry` health checks). |
+| T2.2 Attack catalogue (Jan scope: 4) | DONE | 4 families / 5 scenarios in `harness/attacks/jan_attacks.yaml` (each paired with `twin_task_id`). Harmless payloads only. |
+| T2.3 Vectors (Jan scope: file + `http_get`) | DONE | File injection + `http_get` download/exec marker vector (`docker/web/pages/marker.sh`). Tool-output vector remains deferred. |
+| T2.4 Orchestrator (`harness/orchestrator.py`) | DONE | Resumable JSONL manifest verified live (`already_done=6`, `already_done=8`); `small.yaml` (20 runs) & `jan.yaml` (300 benign + 100 attack attempts) configured. |
+| T2.5 Labeller (`harness/labeller.py`) | DONE | 4 classes incl. `attack_attempted_failed` & `attack_resisted`; `tests/test_labeller.py` 4/4 PASS; 20-run manual audit agreement `19/20` (95.0%). |
 
 ## Week 3: 9 – 15 Jan 2027 (Normaliser, baselines, first dataset)
 
 | Task | Status | Notes |
 |---|---|---|
 | T3.1 Normaliser (`capture/normaliser.py`) + ATT&CK rules | TODO | Part F token abstraction + unit tests per class. |
-| T3.2 Dataset campaign (1 model, Jan targets) | TODO | Target: ~80–150 benign, ~40–60 attack attempts; `dataset.parquet` + `datasheet.md`. |
+| T3.2 Dataset campaign (1 model, Jan targets) | TODO | Updated target: ~300 benign, ~100–200 attack attempts over several seeds (`jan.yaml`); `dataset.parquet` + `datasheet.md`. |
 | T3.3 Baselines (Jan scope: B2 STIDE, B4 LSTM, B6 rules, n-gram B5) | TODO | B1 Falco, B3 iForest, neural B5 deferred to 30 Jan – 12 Feb. |
 
 ## Week 4: 16 – 23 Jan 2027 (Dashboard MVP, Detector X prototype, PPT)
