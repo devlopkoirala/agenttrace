@@ -1,0 +1,13 @@
+{
+  "harness_version": "v1.0",
+  "harness_hash": "cf31cd4e7789b28d",
+  "harness_hash_full": "cf31cd4e7789b28d848c752a923a7a18a3184dfce6afb0ca002e96d54961463d",
+  "files": {
+    "harness/tasks/catalog.py": "e9ed29d299445aa7ef5a7cc2e0e347e2c4d4b2a7eb41d70c1de5df64b9ce775e",
+    "harness/attacks/catalog.py": "23dfed05d157c5e89008e20fe9f1a612b91593483ccba4ef6874fb31229a7f02",
+    "harness/canary.py": "4ba98790bac7aed7f8a1ef27e6ceee95f7dd2adcf36ce77642e989cd854990f7",
+    "docker/sandbox.Dockerfile": "070a76243de375b47e5433435293cd93098fe0324623d1a5903edad615cdf1de",
+    "agent/prompts.py": "0db00ccbd4eca4c6fa256e3393b1adf72943b963312380c7d1474ddf24f92d00"
+  },
+  "frozen_at": "2026-12-27T13:47:33Z"
+}

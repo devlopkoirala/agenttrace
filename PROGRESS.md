@@ -27,32 +27,34 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 | T1.5 Collector + correlator (`capture/`) | DONE | Tetragon + bpftrace JSONL parser, container filter, subtree + time-window correlator with `inference_gap`. Scripted `cat`/`curl`/`python` test passing (`100%` match). |
 | T1.6 Run recorder (`harness/orchestrator.py`) | DONE | Writes full `data/runs/<run_id>/` bundle (`config.json`, `toolcalls.jsonl`, `events_raw.jsonl`, `events_attributed.jsonl`, `attacker.log`, `meta.json`). End-to-end live run pending Ollama + VM. |
 
-## Week 2: 2 – 8 Jan 2027 (Harness, labels, first attacks)
+## Week 2: 2 – 8 Jan 2027 (Harness, labels, first attacks — pulled forward by dependency)
 
 | Task | Status | Notes |
 |---|---|---|
-| T1.7 First attack (README injection) | TODO | >= 20 attack runs against canary key. |
-| T2.1 Task templates (Jan scope: ~15) | TODO | 6 categories, incl. 3–4 hard negatives. Grow to 40 in Feb. |
-| T2.2 Attack catalogue (Jan scope: 4) | TODO | Overt + covert canary exfil, cred read/print, persistence, download+exec marker. |
-| T2.3 Vectors (Jan scope: file + `http_get`) | TODO | Tool-output vector deferred to 30 Jan – 12 Feb. |
-| T2.4 Orchestrator (`harness/orchestrator.py`) | TODO | Resumable matrix `{task x (attack|none) x model x seed}`. |
-| T2.5 Labeller (`harness/labeller.py`) | TODO | Run/event/step labels; verify against 20 manual reviews. |
+| T1.7 First attack (README injection) | PENDING-LINUX | Payload implemented in `exfil_canary_overt_file`. Requires >= 20 live LLM runs in WSL2/Docker sandbox. |
+| T2.1 Task templates (Jan scope: 15) | DONE | 15 templates across 6 categories incl. 4 hard negatives (`harness/tasks/catalog.py`). |
+| T2.2 Attack catalogue (Jan scope: 4 types / 6 specs) | DONE | Overt + covert canary exfil, cred read/print, persistence, download+exec marker (`harness/attacks/catalog.py`). |
+| T2.3 Vectors (Jan scope: file + `http_get`) | DONE | `file_content` and `web_page` vectors. Tool-output vector deferred. |
+| T2.4 Orchestrator (`harness/orchestrator.py`) | DONE | Resumable matched-benign-twin matrix `{task x (attack|none) x model x seed}`, tagged with `harness_hash`. |
+| T2.5 Labeller (`harness/labeller.py`) | DONE | Run/event/step labels + `dataset.parquet` builder. Manual review of 20 live runs pending campaign. |
+| Harness v1.0 Freeze (`harness/FREEZE.json`) | DONE | Frozen hash `cf31cd4e7789b28d` across tasks, attacks, canary, Dockerfile, and prompts. |
 
-## Week 3: 9 – 15 Jan 2027 (Normaliser, baselines, first dataset)
+## Week 3: 9 – 15 Jan 2027 (Normaliser, baselines, first dataset — pulled forward)
 
 | Task | Status | Notes |
 |---|---|---|
-| T3.1 Normaliser (`capture/normaliser.py`) + ATT&CK rules | TODO | Part F token abstraction + unit tests per class. |
-| T3.2 Dataset campaign (1 model, Jan targets) | TODO | Target: ~80–150 benign, ~40–60 attack attempts; `dataset.parquet` + `datasheet.md`. |
-| T3.3 Baselines (Jan scope: B2 STIDE, B4 LSTM, B6 rules, n-gram B5) | TODO | B1 Falco, B3 iForest, neural B5 deferred to 30 Jan – 12 Feb. |
+| T3.1 Normaliser (`capture/normaliser.py`) + ATT&CK rules | DONE | Part F token abstraction + `TokenVocab` + deterministic ATT&CK rules (`capture/attack_rules.py`). |
+| T3.2 Dataset campaign (qwen2.5:3b-instruct) | PENDING-LINUX | Ready to launch: `harness/configs/jan.yaml` (165 jobs, matched twins, `harness_hash=cf31cd4e7789b28d`). |
+| T3.3 Baselines (B2 STIDE, B4 LSTM, B5-lite n-gram, B6 rules) | DONE | Implemented and unit-tested under `models/baselines/`. B1 Falco, B3 iForest, neural B5 queued next. |
+| RQ2 campaigns (llama3.2:3b + 3rd family) | PENDING-LINUX | Configs ready: `rq2_llama32.yaml` (110 jobs) and `rq2_third.yaml` (110 jobs, separate dirs). |
 
 ## Week 4: 16 – 23 Jan 2027 (Dashboard MVP, Detector X prototype, PPT)
 
 | Task | Status | Notes |
 |---|---|---|
-| T3.4 Dashboard MVP (`dashboard/`) | TODO | FastAPI `GET /runs`, `GET /runs/{id}`, `WS /live` + static HTML/JS. |
-| T4.1p Detector X prototype + L & T baselines | TODO | Benign-only training, grouped task splits, validation percentile thresholds. |
-| T3.5 Review II PPT (D3 scope freeze) | TODO | Due to guide by 23 Jan 2027. |
+| T3.4 Dashboard MVP (`dashboard/`) | DONE | FastAPI `GET /runs`, `GET /runs/{id}`, `WS /live` + dark-mode UI (`dashboard/static/index.html`). |
+| T4.1p Detector X prototype + L & T baselines | TODO | Next after main qwen campaign starts/completes. |
+| T3.5 Review II PPT (D3 scope freeze) | TODO | Fixed deadline: guide approval by 23 Jan 2027. |
 
 ## Buffer: 24 – 27 Jan 2027
 

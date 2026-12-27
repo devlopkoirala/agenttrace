@@ -68,3 +68,9 @@ Measured on the Windows authoring host before writing code:
 - **Decision:** Proceed on the **Primary Path (Tetragon eBPF)** inside WSL2 (`Bistrit9`, kernel `6.6.87.2-microsoft-standard-WSL2`, BTF present).
 - **Criteria:** (1) Docker + sandbox/attacker/web UP & isolated: PASS. (2) Tetragon `v1.2.0` attached `process_exec`, `__x64_sys_openat`, `tcp_connect` (`324` events, `0` errors, `0%` loss): PASS. (3) Correlator scripted `cat`/`curl`/`python` test: PASS (100%). (4) `qwen2.5:3b-instruct` end-to-end run (`5` steps, `0` parse errors, `58–70.5 tok/s`, `3.61s`): PASS.
 - **Note:** `run_tetragon.sh` updated to `--export-filename=/export/<file>` so Tetragon JSONL is written cleanly without mixing with info logs.
+
+## 2026-12-27 — Dependency-Driven Execution & Harness v1.0 Freeze
+
+- **Decision:** Proceed by dependency instead of calendar week. Only fixed deadlines remain: guide PPT approval (**23 Jan 2027**) and Review II (**28–29 Jan 2027**). All acceptance checks, safety rules, and the **matched-benign-twin** design remain mandatory.
+- **Harness v1.0 Freeze:** Frozen at `harness_hash = cf31cd4e7789b28d` (`harness/FREEZE.json`) covering `harness/tasks/catalog.py`, `harness/attacks/catalog.py`, `harness/canary.py`, `docker/sandbox.Dockerfile`, and `agent/prompts.py`.
+- **RQ2 Multi-Model Queues:** Separate configs prepared for `qwen2.5:3b-instruct` (`jan.yaml`, 165 jobs), `llama3.2:3b` (`rq2_llama32.yaml`, 110 jobs), and third family `gemma2:2b` (`rq2_third.yaml`, 110 jobs). Data directories are strictly separated.

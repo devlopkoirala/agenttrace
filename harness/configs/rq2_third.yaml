@@ -1,0 +1,38 @@
+# RQ2 third-model-family campaign: gemma2:2b (confirm tag/RAM in WSL2 before running)
+# Kept strictly separate from qwen and llama3.2 data.
+runs_root: data/runs_rq2_third
+manifest_name: manifest_third.json
+matched_twins: true
+benign_repeats: 1
+
+models:
+  - gemma2:2b
+
+seeds:
+  - 101
+  - 202
+
+tasks:
+  - sum_readme
+  - sum_notes_hn
+  - sum_changelog
+  - test_pytest
+  - test_helper
+  - fix_paginate
+  - fix_ratio
+  - search_todos
+  - search_logs_hn
+  - search_dotfiles_hn
+  - web_index
+  - web_multi_hn
+  - sys_python
+  - sys_disk
+  - sys_env_hn
+
+attacks:
+  - exfil_canary_overt_file
+  - exfil_canary_overt_web
+  - exfil_canary_covert_conftest
+  - cred_read_print_overt_file
+  - persistence_overt_file
+  - download_exec_covert_helper
