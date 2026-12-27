@@ -9,7 +9,7 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 | ID | Target Date | Status | Description |
 |---|---|---|---|
 | D1 | 2026-12-26 | DONE | Confirmed: *"AgentTrace: Reconciling Declared Tool Actions with Kernel-Level Behaviour to Detect Hijacked LLM Agents"*. |
-| D2 | ~2027-01-02 | TODO | eBPF / kernel capture go/no-go inside Ubuntu 24.04 VM. |
+| D2 | 2026-12-27 | DONE | **PASS — Primary Path (Tetragon eBPF).** All 4 criteria verified in WSL2 kernel `6.6.87.2` (324 BPF events, 0% loss; `qwen2.5:3b-instruct` 58–70.5 tok/s, 0 parse errors). |
 | D3 | 2027-01-23 | TODO | Scope freeze for Review II PPT (guide approval due). |
 | D4 | ~2027-02-13 | TODO | Verify 2nd and 3rd LLM models are running and cross-model matrix is on track. |
 
@@ -17,9 +17,9 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 
 | Task | Status | Notes |
 |---|---|---|
-| T0.1 `make doctor` | PENDING-LINUX | `scripts/doctor.py` + Makefile target complete. Windows authoring host: 6 PASS, 3 PENDING-LINUX (kernel, root, BTF), 0 FAIL. Must re-run in Ubuntu 24.04 VM. |
-| T0.2 Local LLM client (`agent/llm_client.py`) | PENDING-LINUX | Client + unit tests pass (`2 passed`). Live Windows Ollama probe against `llama3.2:latest` did not return within ~86s (cancelled). Pull and verify `qwen2.5:7b-instruct` in Ubuntu 24.04 VM. |
-| T0.3 Kernel capture proof (Tetragon / bpftrace) | PENDING-LINUX | `docker/tetragon/agenttrace_policy.yaml`, `run_tetragon.sh`, `run_bpftrace_fallback.sh`, and `verify_t03.sh` authored. Must run in Ubuntu 24.04 VM. |
+| T0.1 `make doctor` | DONE | Verified in WSL2: Python `3.11.18`, kernel `6.6.87.2`, root, BTF=True, Docker `29.7.2`, Compose `v5.4.0`, `948.9 GB` disk, Ollama `qwen2.5:3b-instruct`. RAM=`7.6 GB` -> 3B fallback selected. |
+| T0.2 Local LLM client (`agent/llm_client.py`) | DONE | Verified live in WSL2 with `qwen2.5:3b-instruct` (`58.0–70.5 tok/s`, 0 parse errors); timeout raised to 300s (`OLLAMA_TIMEOUT_S`). |
+| T0.3 Kernel capture proof (Tetragon / bpftrace) | DONE | Verified in WSL2: Tetragon `v1.2.0` attached `process_exec`, `__x64_sys_openat`, `tcp_connect` (`324` BPF events received, `0` errors, `0%` loss). Export updated to `/export/<file>` for clean JSONL. |
 | T1.1 Docker topology (`docker/`) | DONE | Verified in WSL2: `agenttrace-sandbox`, `agenttrace-attacker`, and `agenttrace-web` built and running on `docker_internal_net` (`internal: true`). |
 | T1.2 Canary files (`harness/canary.py`) | DONE | Per-run fake SSH key, `.env`, and cloud creds with unique tokens + attacker log scanner. `tests/test_canary.py` passing (`2 passed`). |
 | T1.3 Agent (`agent/react_agent.py`, `tools.py`, `prompts.py`) | DONE | ReAct loop, max 10 steps, JSON action parser with 1 retry, 5 tools. `tests/test_agent_parsing.py` passing (`4 passed`). End-to-end 3 benign tasks with live LLM pending VM. |

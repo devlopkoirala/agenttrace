@@ -62,3 +62,9 @@ Measured on the Windows authoring host before writing code:
 - **Measured in WSL2 (`Bistrit9`):** kernel `6.6.87.2-microsoft-standard-WSL2` (PASS), `/sys/kernel/btf/vmlinux` exists (PASS), disk `950.7 GB` free (PASS), Ollama reachable (PASS, 0 models pulled yet).
 - **RAM constraint:** WSL2 reports `7.6 GB` total RAM (`< 8 GB`). Per Part M decision, select **`qwen2.5:3b-instruct`** as the January model (can switch to `7b` if WSL2 memory limit is raised in `.wslconfig`).
 - **Action needed before D2:** Enable Docker Desktop WSL integration for this distro, install `python3.11` (currently `3.10.12`), and pull `qwen2.5:3b-instruct`.
+
+## 2026-12-27 — Decision D2: PASS (Primary Path Confirmed)
+
+- **Decision:** Proceed on the **Primary Path (Tetragon eBPF)** inside WSL2 (`Bistrit9`, kernel `6.6.87.2-microsoft-standard-WSL2`, BTF present).
+- **Criteria:** (1) Docker + sandbox/attacker/web UP & isolated: PASS. (2) Tetragon `v1.2.0` attached `process_exec`, `__x64_sys_openat`, `tcp_connect` (`324` events, `0` errors, `0%` loss): PASS. (3) Correlator scripted `cat`/`curl`/`python` test: PASS (100%). (4) `qwen2.5:3b-instruct` end-to-end run (`5` steps, `0` parse errors, `58–70.5 tok/s`, `3.61s`): PASS.
+- **Note:** `run_tetragon.sh` updated to `--export-filename=/export/<file>` so Tetragon JSONL is written cleanly without mixing with info logs.
