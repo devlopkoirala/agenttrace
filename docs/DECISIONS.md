@@ -56,3 +56,9 @@ Measured on the Windows authoring host before writing code:
 - **Environments:** Author on Windows; execute on Ubuntu 24.04 VM. Linux-only checks remain `PENDING-LINUX` until run in the VM.
 - **Verified Ollama OpenAI-compatible API:** `http://localhost:11434/v1/chat/completions` (also supports `/v1/models`). Verified via Ollama docs.
 - **Verified Tetragon TracingPolicy syntax:** `apiVersion: cilium.io/v1alpha1`, `kind: TracingPolicy`, `spec.kprobes` with `sys_openat` (syscall: true, args dirfd/filename/flags), `tcp_connect` (syscall: false, args sock). Process exec is emitted natively by Tetragon (`process_exec`). Standalone flags to be verified in the Ubuntu 24.04 VM (T0.3).
+
+## 2026-12-27 — WSL2 Execution Host Findings & 3B Model Fallback
+
+- **Measured in WSL2 (`Bistrit9`):** kernel `6.6.87.2-microsoft-standard-WSL2` (PASS), `/sys/kernel/btf/vmlinux` exists (PASS), disk `950.7 GB` free (PASS), Ollama reachable (PASS, 0 models pulled yet).
+- **RAM constraint:** WSL2 reports `7.6 GB` total RAM (`< 8 GB`). Per Part M decision, select **`qwen2.5:3b-instruct`** as the January model (can switch to `7b` if WSL2 memory limit is raised in `.wslconfig`).
+- **Action needed before D2:** Enable Docker Desktop WSL integration for this distro, install `python3.11` (currently `3.10.12`), and pull `qwen2.5:3b-instruct`.

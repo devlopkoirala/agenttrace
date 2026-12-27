@@ -8,4 +8,5 @@
 | 2026-12-26 | Host check | Ollama `/api/tags` | UNREACHABLE | `Invoke-WebRequest http://localhost:11434/api/tags` | pre-init | Windows NT 10.0.26300.0 |
 | 2026-12-27 | T0.1 `doctor.py` | Host checks (Windows) | 6 PASS, 3 PENDING-LINUX, 0 FAIL | `python scripts/doctor.py` | `6ab6746` | Windows 10 (Python 3.11.6, Docker 29.7.2, Compose v5.4.0, 15.7 GB RAM, 68.2 GB disk, Ollama reachable: `llama3:latest`, `llama3.2:latest`) |
 | 2026-12-27 | T0.2 live probe | Ollama `llama3.2:latest` chat | cancelled after ~86s (no response yet) | `python -c "from agent.llm_client import chat; ..."` | (T0.2) | Windows 10 (cold load / slow CPU inference; unit tests pass) |
-| 2026-12-27 | Week 1 pytest | Unit test suite | 9 passed in 1.09s | `python -m pytest -v` | (Week 1) | Windows 10 (Python 3.11.6, pytest 9.1.1) |
+| 2026-12-27 | Week 1 pytest | Unit test suite | 9 passed in 1.09s | `python -m pytest -v` | `b6f7dfb` | Windows 10 (Python 3.11.6, pytest 9.1.1) |
+| 2026-12-27 | T0.1 `make doctor` (WSL2) | Host checks (Linux) | 4 PASS, 0 PENDING-LINUX, 5 FAIL | `make doctor` | `b6f7dfb` | WSL2 kernel `6.6.87.2-microsoft-standard-WSL2`, BTF=True, RAM=`7.6 GB`, disk=`950.7 GB` free, Python=`3.10.12`, Docker WSL integration off, Ollama reachable (0 models) |
