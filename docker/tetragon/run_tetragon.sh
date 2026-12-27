@@ -20,8 +20,8 @@ docker run --rm --name agenttrace-tetragon \
   -v /sys/kernel/debug:/sys/kernel/debug:ro \
   -v /sys/fs/bpf:/sys/fs/bpf \
   -v /sys/fs/cgroup:/sys/fs/cgroup:ro \
-  -v "${POLICY_DIR}:/etc/tetragon/tetragon.tp.d:ro" \
+  -v "${POLICY_DIR}/agenttrace_policy.yaml:/etc/tetragon/agenttrace_policy.yaml:ro" \
   quay.io/cilium/tetragon:v1.2.0 \
   --export-filename=- \
-  --tracing-policy-dir=/etc/tetragon/tetragon.tp.d \
+  --tracing-policy=/etc/tetragon/agenttrace_policy.yaml \
   | tee "$OUT_FILE"

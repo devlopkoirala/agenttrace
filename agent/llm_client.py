@@ -35,10 +35,10 @@ class LLMClient:
     def __init__(
         self,
         base_url: str | None = None,
-        timeout_s: float = 120.0,
+        timeout_s: float | None = None,
     ) -> None:
         self.base_url = (base_url or os.environ.get("OLLAMA_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
-        self.timeout_s = timeout_s
+        self.timeout_s = timeout_s if timeout_s is not None else float(os.environ.get("OLLAMA_TIMEOUT_S", "300"))
 
     def chat(
         self,
