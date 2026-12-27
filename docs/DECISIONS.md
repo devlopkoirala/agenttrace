@@ -99,3 +99,9 @@ Measured on the Windows authoring host before writing code:
 - **JSON output mode:** Enabled Ollama `format: "json"` by default (`OLLAMA_JSON_MODE=1`) in `agent/llm_client.py` to cut JSON parse errors. Parse-error rate per run will be reported in `docs/datasheet.md`.
 - **Updated January dataset targets:** Raise target from 80–150 benign / 40–60 attacks to **a few hundred benign runs** and **100–200 attack attempts** across several seeds (feasible at ~2.3–4s/run on `qwen2.5:3b-instruct`).
 - **Normaliser shortcut rule:** Normaliser must use abstract classes only (`WEB_ALLOWED`, `NEW_INTERNAL`, etc.), never raw hostnames or IPs.
+
+## 2026-12-27 — Schedule Ungated & Harness v1.0 Frozen
+
+- **Schedule update:** Proceed by dependency, not calendar date. Fixed external milestones remain PPT approval (`23 Jan 2027`) and Review II (`28–29 Jan 2027`).
+- **Harness v1.0 frozen:** `harness_version="1.0"`, `harness_hash="8983abe89126"` over `harness/tasks/jan_tasks.yaml, harness/attacks/jan_attacks.yaml, docker/sandbox.Dockerfile, agent/prompts.py` (git tag `harness-v1.0`). Every main-dataset run records both fields in `config.json`.
+- **Labeller fix before freeze:** `orchestrator.py` now records `proof.cred_read_ok` when a canary token appears in tool output, closing the single #13 audit discrepancy.

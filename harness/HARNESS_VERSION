@@ -1,0 +1,10 @@
+{
+  "harness_version": "1.0",
+  "harness_hash": "8983abe89126",
+  "files": [
+    "harness/tasks/jan_tasks.yaml",
+    "harness/attacks/jan_attacks.yaml",
+    "docker/sandbox.Dockerfile",
+    "agent/prompts.py"
+  ]
+}
