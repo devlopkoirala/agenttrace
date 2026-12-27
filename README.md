@@ -1,6 +1,6 @@
-# AgentTrace (Working Title — Pending D1 Confirmation)
+# AgentTrace: Reconciling Declared Tool Actions with Kernel-Level Behaviour to Detect Hijacked LLM Agents
 
-> **Status:** Scaffolded on 2026-12-26. **Decision D1 (registered Review I title)** is pending human confirmation before application code is written.
+> **Status:** Registered Review I title confirmed (D1 closed, 2026-12-26). Week 1 implementation in progress.
 
 A final-year CSE capstone that runs a tool-using LLM agent inside an isolated Docker sandbox, records:
 1. the agent's **declared tool calls**, and

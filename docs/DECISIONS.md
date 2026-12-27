@@ -42,8 +42,17 @@ Measured on the Windows authoring host before writing code:
 - `make`: `MISSING` (Makefile targets will be authored for the Ubuntu 24.04 VM; on Windows run Python/pytest directly)
 - `ollama`: `UNREACHABLE` at `http://localhost:11434/api/tags`
 
-## 2026-12-26 — Blocking Gate D1 (Open)
+## 2026-12-26 — Blocking Gate D1 (CLOSED — Confirmed)
 
-- **Status:** OPEN / BLOCKING.
-- **Detail:** Humans must confirm the exact project title registered at Review I before writing application code. Do not assume the title is `"AgentTrace"`.
-- **Action taken:** Directory skeleton, documentation, and config files scaffolded; application code paused pending D1 confirmation.
+- **Status:** CLOSED / CONFIRMED.
+- **Registered Review I Title:** `"AgentTrace: Reconciling Declared Tool Actions with Kernel-Level Behaviour to Detect Hijacked LLM Agents"`
+- **Result:** Matches the plan. Blocker cleared; implementation permitted to start with T0.1.
+
+## 2026-12-26 — Part M Decisions & Verified Tags
+
+- **January model:** `qwen2.5:7b-instruct` (verified on `ollama.com` library; short tag `qwen2.5:7b` also resolves to instruct). Fallback if `< 8 GB` free RAM in the Ubuntu 24.04 VM: 3B-class (`qwen2.5:3b-instruct`).
+- **February models:** Llama 3.1 8B instruct (`llama3.1:8b-instruct`) plus one model from a third family (to be selected before D4).
+- **Paid API budget:** None. Do not call any paid API.
+- **Environments:** Author on Windows; execute on Ubuntu 24.04 VM. Linux-only checks remain `PENDING-LINUX` until run in the VM.
+- **Verified Ollama OpenAI-compatible API:** `http://localhost:11434/v1/chat/completions` (also supports `/v1/models`). Verified via Ollama docs.
+- **Verified Tetragon TracingPolicy syntax:** `apiVersion: cilium.io/v1alpha1`, `kind: TracingPolicy`, `spec.kprobes` with `sys_openat` (syscall: true, args dirfd/filename/flags), `tcp_connect` (syscall: false, args sock). Process exec is emitted natively by Tetragon (`process_exec`). Standalone flags to be verified in the Ubuntu 24.04 VM (T0.3).

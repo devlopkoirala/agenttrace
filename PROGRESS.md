@@ -8,7 +8,7 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 
 | ID | Target Date | Status | Description |
 |---|---|---|---|
-| D1 | 2026-12-27 | BLOCKED | Confirm registered project title from Review I records (do not assume "AgentTrace"). |
+| D1 | 2026-12-26 | DONE | Confirmed: *"AgentTrace: Reconciling Declared Tool Actions with Kernel-Level Behaviour to Detect Hijacked LLM Agents"*. |
 | D2 | ~2027-01-02 | TODO | eBPF / kernel capture go/no-go inside Ubuntu 24.04 VM. |
 | D3 | 2027-01-23 | TODO | Scope freeze for Review II PPT (guide approval due). |
 | D4 | ~2027-02-13 | TODO | Verify 2nd and 3rd LLM models are running and cross-model matrix is on track. |
@@ -17,7 +17,7 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 
 | Task | Status | Notes |
 |---|---|---|
-| T0.1 `make doctor` | TODO | Blocked on D1 before writing code; eBPF checks will be `PENDING-LINUX` until run in Ubuntu 24.04 VM. |
+| T0.1 `make doctor` | IN-PROGRESS | Implementing `scripts/doctor.py` + Makefile target. eBPF checks will be `PENDING-LINUX` until run in Ubuntu 24.04 VM. |
 | T0.2 Local LLM client (`agent/llm_client.py`) | TODO | Ollama OpenAI-compatible API (`http://localhost:11434/v1`). VERIFY. |
 | T0.3 Kernel capture proof (Tetragon / bpftrace) | TODO | Will be `PENDING-LINUX` until run in Ubuntu 24.04 VM. |
 | T1.1 Docker topology (`docker/`) | TODO | Internal network: `sandbox`, `attacker`, `web`. |
