@@ -6,7 +6,7 @@ TASK   ?=
 MODEL  ?=
 
 doctor:
-	@echo "T0.1 doctor script not yet implemented (blocked on D1 title confirmation)."
+	$(PYTHON) scripts/doctor.py
 
 up:
 	docker compose -f docker/docker-compose.yml up -d --build

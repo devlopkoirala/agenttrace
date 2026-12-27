@@ -6,3 +6,4 @@
 |---|---|---|---|---|---|---|
 | 2026-12-26 | Host check | Linux kernel / eBPF / BTF | not run (Windows authoring host) | N/A | pre-init | Windows NT 10.0.26300.0 |
 | 2026-12-26 | Host check | Ollama `/api/tags` | UNREACHABLE | `Invoke-WebRequest http://localhost:11434/api/tags` | pre-init | Windows NT 10.0.26300.0 |
+| 2026-12-27 | T0.1 `doctor.py` | Host checks (Windows) | 6 PASS, 3 PENDING-LINUX, 0 FAIL | `python scripts/doctor.py` | (T0.1) | Windows 10 (Python 3.11.6, Docker 29.7.2, Compose v5.4.0, 15.7 GB RAM, 68.2 GB disk, Ollama reachable: `llama3:latest`, `llama3.2:latest`) |

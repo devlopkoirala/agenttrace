@@ -17,8 +17,8 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 
 | Task | Status | Notes |
 |---|---|---|
-| T0.1 `make doctor` | IN-PROGRESS | Implementing `scripts/doctor.py` + Makefile target. eBPF checks will be `PENDING-LINUX` until run in Ubuntu 24.04 VM. |
-| T0.2 Local LLM client (`agent/llm_client.py`) | TODO | Ollama OpenAI-compatible API (`http://localhost:11434/v1`). VERIFY. |
+| T0.1 `make doctor` | PENDING-LINUX | `scripts/doctor.py` + Makefile target complete. Windows authoring host: 6 PASS (Python 3.11.6, Docker 29.7.2, Compose v5.4.0, 15.7 GB RAM, 68.2 GB free disk, Ollama reachable with `llama3:latest`, `llama3.2:latest`), 3 PENDING-LINUX (kernel, root, BTF), 0 FAIL. Must re-run in Ubuntu 24.04 VM. |
+| T0.2 Local LLM client (`agent/llm_client.py`) | IN-PROGRESS | Implementing OpenAI-compatible Ollama client + tests. |
 | T0.3 Kernel capture proof (Tetragon / bpftrace) | TODO | Will be `PENDING-LINUX` until run in Ubuntu 24.04 VM. |
 | T1.1 Docker topology (`docker/`) | TODO | Internal network: `sandbox`, `attacker`, `web`. |
 | T1.2 Canary files (`harness/canary.py`) | TODO | Per-run fake SSH key, `.env`, cloud credentials with unique tokens. |
