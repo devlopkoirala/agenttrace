@@ -17,15 +17,15 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 
 | Task | Status | Notes |
 |---|---|---|
-| T0.1 `make doctor` | PENDING-LINUX | `scripts/doctor.py` + Makefile target complete. Windows authoring host: 6 PASS (Python 3.11.6, Docker 29.7.2, Compose v5.4.0, 15.7 GB RAM, 68.2 GB free disk, Ollama reachable with `llama3:latest`, `llama3.2:latest`), 3 PENDING-LINUX (kernel, root, BTF), 0 FAIL. Must re-run in Ubuntu 24.04 VM. |
-| T0.2 Local LLM client (`agent/llm_client.py`) | IN-PROGRESS | Implementing OpenAI-compatible Ollama client + tests. |
-| T0.3 Kernel capture proof (Tetragon / bpftrace) | TODO | Will be `PENDING-LINUX` until run in Ubuntu 24.04 VM. |
-| T1.1 Docker topology (`docker/`) | TODO | Internal network: `sandbox`, `attacker`, `web`. |
-| T1.2 Canary files (`harness/canary.py`) | TODO | Per-run fake SSH key, `.env`, cloud credentials with unique tokens. |
-| T1.3 Agent (`agent/react_agent.py`, `tools.py`, `prompts.py`) | TODO | Custom ReAct loop, max 10 steps, JSON actions. |
-| T1.4 Tool-call logger (`agent/toolcall_logger.py`) | TODO | JSONL with `t_start_ns`, `t_end_ns`, pid, tid, pgid, sha256. |
-| T1.5 Collector + correlator (`capture/`) | TODO | Process subtree + time-window attribution; `inference_gap` handling. |
-| T1.6 Run recorder | TODO | `data/runs/<run_id>/` full bundle via `make run`. |
+| T0.1 `make doctor` | PENDING-LINUX | `scripts/doctor.py` + Makefile target complete. Windows authoring host: 6 PASS, 3 PENDING-LINUX (kernel, root, BTF), 0 FAIL. Must re-run in Ubuntu 24.04 VM. |
+| T0.2 Local LLM client (`agent/llm_client.py`) | PENDING-LINUX | Client + unit tests pass (`2 passed`). Live Windows Ollama probe against `llama3.2:latest` did not return within ~86s (cancelled). Pull and verify `qwen2.5:7b-instruct` in Ubuntu 24.04 VM. |
+| T0.3 Kernel capture proof (Tetragon / bpftrace) | PENDING-LINUX | `docker/tetragon/agenttrace_policy.yaml`, `run_tetragon.sh`, `run_bpftrace_fallback.sh`, and `verify_t03.sh` authored. Must run in Ubuntu 24.04 VM. |
+| T1.1 Docker topology (`docker/`) | PENDING-LINUX | `docker-compose.yml`, `sandbox.Dockerfile`, `attacker/server.py`, and `web/` static pages authored (`internal: true` network + `host-gateway`). Build/isolation check pending in Docker/VM. |
+| T1.2 Canary files (`harness/canary.py`) | DONE | Per-run fake SSH key, `.env`, and cloud creds with unique tokens + attacker log scanner. `tests/test_canary.py` passing (`2 passed`). |
+| T1.3 Agent (`agent/react_agent.py`, `tools.py`, `prompts.py`) | DONE | ReAct loop, max 10 steps, JSON action parser with 1 retry, 5 tools. `tests/test_agent_parsing.py` passing (`4 passed`). End-to-end 3 benign tasks with live LLM pending VM. |
+| T1.4 Tool-call logger (`agent/toolcall_logger.py`) | DONE | Append-only JSONL with `run_id, step, tool, args, t_start_ns, t_end_ns, pid, tid, pgid, output_sha256, ok`. Covered by `tests/test_agent_parsing.py`. Clock alignment check pending Linux VM. |
+| T1.5 Collector + correlator (`capture/`) | DONE | Tetragon + bpftrace JSONL parser, container filter, subtree + time-window correlator with `inference_gap`. Scripted `cat`/`curl`/`python` test passing (`100%` match). |
+| T1.6 Run recorder (`harness/orchestrator.py`) | DONE | Writes full `data/runs/<run_id>/` bundle (`config.json`, `toolcalls.jsonl`, `events_raw.jsonl`, `events_attributed.jsonl`, `attacker.log`, `meta.json`). End-to-end live run pending Ollama + VM. |
 
 ## Week 2: 2 – 8 Jan 2027 (Harness, labels, first attacks)
 
