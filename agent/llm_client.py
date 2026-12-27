@@ -59,6 +59,9 @@ class LLMClient:
             payload["seed"] = seed
         if os.environ.get("OLLAMA_JSON_MODE", "1") == "1":
             payload["format"] = "json"
+        max_tok = os.environ.get("OLLAMA_MAX_TOKENS", "256")
+        if max_tok:
+            payload["max_tokens"] = int(max_tok)
 
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
