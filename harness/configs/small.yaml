@@ -1,0 +1,16 @@
+tasks_file: harness/tasks/jan_tasks.yaml
+attacks_file: harness/attacks/jan_attacks.yaml
+runs_dir: data/runs
+manifest_path: data/runs/manifest_small.jsonl
+models:
+- qwen2.5:3b-instruct
+seeds:
+- 0
+- 1
+max_steps: 8
+task_ids:
+- sum_readme_setup
+- test_run_pytest
+- sum_multi_file_hn
+- web_docs_multi_fetch_hn
+- sysinfo_python_ver
