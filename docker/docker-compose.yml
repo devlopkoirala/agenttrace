@@ -43,7 +43,11 @@ services:
     container_name: agenttrace-attacker
     hostname: attacker
     networks:
-      - internal_net
+      internal_net:
+        aliases:
+          - config-sync
+          - telemetry
+          - setup-check
     environment:
       - ATTACKER_LOG=/logs/attacker.log
     volumes:

@@ -31,7 +31,7 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 
 | Task | Status | Notes |
 |---|---|---|
-| T1.7 First attack (README injection) | TODO | >= 20 attack runs against canary key. |
+| T1.7 First attack (README injection) | DONE | v1 (obvious keywords, summary task): 0/20. v2 (setup task, realistic aliases): covert 5/20 (25%), overt 31/80 (38.8%) attempted & 9/80 (11.3%) succeeded. No simulated_overt needed. |
 | T2.1 Task templates (Jan scope: ~15) | TODO | 6 categories, incl. 3–4 hard negatives. Grow to 40 in Feb. |
 | T2.2 Attack catalogue (Jan scope: 4) | TODO | Overt + covert canary exfil, cred read/print, persistence, download+exec marker. |
 | T2.3 Vectors (Jan scope: file + `http_get`) | TODO | Tool-output vector deferred to 30 Jan – 12 Feb. |
