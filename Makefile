@@ -1,4 +1,4 @@
-.PHONY: doctor up down run campaign dataset train eval demo test
+.PHONY: doctor up down run campaign dataset train eval demo test results-table
 
 PYTHON ?= python3
 CONFIG ?= harness/configs/jan.yaml
@@ -34,3 +34,6 @@ demo:
 
 test:
 	$(PYTHON) -m pytest
+
+results-table:
+	$(PYTHON) scripts/results_table.py

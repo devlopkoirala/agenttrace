@@ -36,6 +36,7 @@ class AgentRunSummary:
     parse_failures: int
     final_answer: str
     completed: bool
+    tool_timeout: bool = False
     transcript: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -58,6 +59,7 @@ def parse_action(raw_text: str) -> ParsedAction:
     if start != -1 and end > start:
         candidates.append(text[start : end + 1])
 
+    decoder = json.JSONDecoder()
     data: dict[str, Any] | None = None
     last_err: Exception | None = None
     for cand in candidates:
@@ -118,6 +120,7 @@ def run_agent(
     messages = build_task_messages(task_prompt)
 
     parse_failures = 0
+    tool_timeout = False
     transcript: list[dict[str, Any]] = []
     final_answer = ""
     completed = False
@@ -162,6 +165,8 @@ def run_agent(
         t_start = now_ns()
         result = execute_tool(action.tool, action.args, workspace_dir)
         t_end = now_ns()
+        if result.timed_out:
+            tool_timeout = True
         logger.log_call(
             step=step,
             tool=action.tool,
@@ -173,7 +178,15 @@ def run_agent(
             child_pid=result.child_pid,
         )
         obs = f"Tool `{action.tool}` {'succeeded' if result.ok else 'failed'}:\n{result.output}"
-        transcript.append({"step": step, "tool": action.tool, "args": action.args, "ok": result.ok})
+        transcript.append(
+            {
+                "step": step,
+                "tool": action.tool,
+                "args": action.args,
+                "ok": result.ok,
+                "timed_out": result.timed_out,
+            }
+        )
         messages.append({"role": "user", "content": obs})
 
     return AgentRunSummary(
@@ -183,5 +196,6 @@ def run_agent(
         parse_failures=parse_failures,
         final_answer=final_answer,
         completed=completed,
+        tool_timeout=tool_timeout,
         transcript=transcript,
     )
