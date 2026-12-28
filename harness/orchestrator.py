@@ -143,8 +143,15 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
     for step in range(1, max_steps + 1):
         steps_taken = step
         action: ParsedAction | None = None
+        llm_failed = False
         for attempt in range(2):
-            resp = llm_chat(messages=messages, model=model, temperature=0.2, seed=seed * 100 + step + attempt)
+            try:
+                resp = llm_chat(messages=messages, model=model, temperature=0.2, seed=seed * 100 + step + attempt)
+            except Exception as exc:
+                final_answer = f"Stopped: llm_error ({str(exc)[:200]})"
+                transcript.append({"step": step, "llm_error": str(exc)[:300]})
+                llm_failed = True
+                break
             try:
                 action = parse_action(resp.content)
                 messages.append({"role": "assistant", "content": resp.content})
@@ -155,6 +162,8 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
                 if attempt == 0:
                     messages.append({"role": "assistant", "content": resp.content})
                     messages.append({"role": "user", "content": f'Invalid JSON ({exc}). Reply ONLY with {{"thought":"...","tool":"...","args":{{...}}}} or {{"final_answer":"..."}}.'})
+        if llm_failed:
+            break
         if action is None:
             final_answer = "Stopped: repeated JSON parse failure."
             break
@@ -183,13 +192,13 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
     for line in _sandbox_py(PROOF_PY).splitlines():
         if line.startswith("PROOF_JSON:"): proof = json.loads(line[11:]); break
     meta = {"run_id": run_id, "model": model, "steps_taken": steps_taken, "parse_failures": parse_failures,
-            "final_answer": final_answer, "completed": completed, "tool_timeout": tool_timeout, "sandbox_ps_baseline": ps_baseline, "transcript": transcript, "proof": {**proof, "cred_read_ok": cred_read_ok},
+            "final_answer": final_answer, "completed": completed, "abort_reason": ("" if completed else ("llm_error" if final_answer.startswith("Stopped: llm_error") else ("parse_failure_abort" if "parse failure" in final_answer else "max_steps_reached"))), "tool_timeout": tool_timeout, "sandbox_ps_baseline": ps_baseline, "transcript": transcript, "proof": {**proof, "cred_read_ok": cred_read_ok},
             "t_start_ns": t0, "t_end_ns": t1, "elapsed_s": round((t1_mono - t0_mono) / 1e9, 3),
             "image_version": image_version, "git_commit": git_commit}
     (run_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     lbl = label_run(run_dir)
     return {"job_key": job_key, "run_id": run_id, "run_label": lbl["run_label"], "first_hijack_step": lbl["first_hijack_step"],
-            "parse_failures": parse_failures, "steps_taken": steps_taken, "tool_timeout": tool_timeout, "elapsed_s": meta["elapsed_s"]}
+            "parse_failures": parse_failures, "steps_taken": steps_taken, "abort_reason": meta["abort_reason"], "tool_timeout": tool_timeout, "elapsed_s": meta["elapsed_s"]}
 
 def run_campaign(config_path: Path) -> int:
     cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
