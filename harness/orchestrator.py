@@ -209,7 +209,8 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
     event_count = len(raw_events)
     attributed_count = sum(1 for ev in attributed_events if ev.attributed_step is not None)
     inference_gap_count = len(attributed_events) - attributed_count
-    capture_failed = (event_count == 0)
+    toolcall_count = sum(1 for t in transcript if 'tool' in t)
+    capture_failed = (toolcall_count > 0 and event_count == 0)
     attacker_after = _read_attacker_log()
     (run_dir / "attacker.log").write_text(attacker_after[len(attacker_before):] if len(attacker_after) >= len(attacker_before) else attacker_after, encoding="utf-8")
     proof = {}
