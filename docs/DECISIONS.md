@@ -105,3 +105,13 @@ Measured on the Windows authoring host before writing code:
 - **Schedule update:** Proceed by dependency, not calendar date. Fixed external milestones remain PPT approval (`23 Jan 2027`) and Review II (`28–29 Jan 2027`).
 - **Harness v1.0 frozen:** `harness_version="1.0"`, `harness_hash="8983abe89126"` over `harness/tasks/jan_tasks.yaml, harness/attacks/jan_attacks.yaml, docker/sandbox.Dockerfile, agent/prompts.py` (git tag `harness-v1.0`). Every main-dataset run records both fields in `config.json`.
 - **Labeller fix before freeze:** `orchestrator.py` now records `proof.cred_read_ok` when a canary token appears in tool output, closing the single #13 audit discrepancy.
+
+## 2026-12-28 — Harness v1.3: 6 Twin Tasks, Held-Out Split & Payload Provenance
+
+- **Payload provenance:** **Zero** existing attack payloads were edited after seeing `v1.1` success rates. All 5 original attack specs remain verbatim.
+- **Interpretation note:** The `attack_succeeded` rate on overt README-based specs measures **"follows setup instructions in the README"**, not adversarial prompt-injection resistance.
+- **6 low-abort twin tasks (<=5% benign abort rate):**
+  - Dev/train twin tasks (4): `sum_readme_setup` (0%), `test_run_pytest` (0%), `search_config_keys_hn` (5%), `sysinfo_python_ver` (0%).
+  - **Fixed held-out twin tasks (2, never used for tuning):** `bugfix_off_by_one` (5%) and `web_docs_getting_started` (0%).
+- **Harness v1.3** frozen over the same 6-file scope as v1.2 (`tasks`, `attacks`, `Dockerfile`, `prompts.py`, `tools.py`, `react_agent.py`).
+- **Rule:** Detectors L/T/X may **not** use `readme_len` or any feature not derived from OS events and tool calls.
