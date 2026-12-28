@@ -44,9 +44,11 @@ Status values: `TODO` | `IN-PROGRESS` | `PENDING-LINUX` | `DONE` | `BLOCKED` | `
 | Task | Status | Notes |
 |---|---|---|
 | T3.1 Normaliser (`capture/normaliser.py`) + ATT&CK rules | DONE | Part F token abstraction + `TokenVocab` + deterministic ATT&CK rules (`capture/attack_rules.py`). |
-| T3.2 Dataset campaign (qwen2.5:3b-instruct) | PENDING-LINUX | Ready to launch: `harness/configs/jan.yaml` (165 jobs, matched twins, `harness_hash=cf31cd4e7789b28d`). |
+| T3.2 Dataset campaign (qwen2.5:3b-instruct) | DONE | WSL2 `harness-v1.1` (`427f3a3`, `image=0.2.0`): 400/400 runs; aborted dropped 46.7% -> 16.2%, `parse_err>=2` dropped 42.0% -> 8.0%. |
 | T3.3 Baselines (B2 STIDE, B4 LSTM, B5-lite n-gram, B6 rules) | DONE | Implemented and unit-tested under `models/baselines/`. B1 Falco, B3 iForest, neural B5 queued next. |
-| RQ2 campaigns (llama3.2:3b + 3rd family) | PENDING-LINUX | Configs ready: `rq2_llama32.yaml` (110 jobs) and `rq2_third.yaml` (110 jobs, separate dirs). |
+| Data & shortcut audit (`scripts/data_audit.py`) | DONE | Script + unit tests ready; run against WSL2 `data/runs` before starting Detector L/T/X. |
+| Results table (`scripts/results_table.py` + `make results-table`) | DONE | Renders `docs/RESULTS.md` into Markdown/JSON table with provenance. |
+| RQ2 campaigns (llama3.2:3b + 3rd family) | IN-PROGRESS | `llama3.2:3b` paused at 51/400 (interactive `python -i` timeout); 3rd model awaits 10-run pilot (`gemma2:2b` vs `phi3.5:3.8b`). |
 
 ## Week 4: 16 – 23 Jan 2027 (Dashboard MVP, Detector X prototype, PPT)
 

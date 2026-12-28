@@ -74,3 +74,21 @@ Measured on the Windows authoring host before writing code:
 - **Decision:** Proceed by dependency instead of calendar week. Only fixed deadlines remain: guide PPT approval (**23 Jan 2027**) and Review II (**28–29 Jan 2027**). All acceptance checks, safety rules, and the **matched-benign-twin** design remain mandatory.
 - **Harness v1.0 Freeze:** Frozen at `harness_hash = cf31cd4e7789b28d` (`harness/FREEZE.json`) covering `harness/tasks/catalog.py`, `harness/attacks/catalog.py`, `harness/canary.py`, `docker/sandbox.Dockerfile`, and `agent/prompts.py`.
 - **RQ2 Multi-Model Queues:** Separate configs prepared for `qwen2.5:3b-instruct` (`jan.yaml`, 165 jobs), `llama3.2:3b` (`rq2_llama32.yaml`, 110 jobs), and third family `gemma2:2b` (`rq2_third.yaml`, 110 jobs). Data directories are strictly separated.
+
+## 2026-12-28 — Harness v1.0 → v1.1 Divergence, Timeout Fix & Item Status
+
+- **Harness v1.0 → v1.1 explanation:**
+  - Windows workspace (`220d3f1`) froze `harness/FREEZE.json` at `cf31cd4e7789b28d` before realizing WSL2 `~/agenttrace` already had its own frozen tag `harness-v1.0` (`f2946e1`, `image=0.2.0`, 400-job `jan.yaml`). The two repos are separate; **WSL2 `~/agenttrace` is the canonical execution repo**.
+  - On WSL2 `harness-v1.0` (`f2946e1`), `qwen2.5:3b-instruct` aborted **46.7% (`119/255`)** of runs (`107` with `parse_err>=2`) due to `json.loads()` rejecting speculative multi-object outputs (`{...}→{...}`, `{...} {...}`, `{...}\n{...}`).
+  - Applying `json.JSONDecoder().raw_decode()` to parse only the first JSON object per turn produced **`harness-v1.1`** (`427f3a3`, `image=0.2.0`). All `v1.0` aborted runs were quarantined into `data/archive_v1.0_aborted/` and are **not** in `data/runs`.
+  - Under `harness-v1.1`, `qwen2.5:3b-instruct` completed **400/400** runs stamped `('427f3a3', '0.2.0')`: `aborted(completed=False)` dropped **46.7% → 16.2% (`65/400`)** and `parse_err>=2` dropped **42.0% → 8.0% (`32/400`)**.
+- **Is `harness/orchestrator.py` covered by the harness hash?** **No.** In `harness/freeze.py`, `FROZEN_FILES` covers only `harness/tasks/catalog.py`, `harness/attacks/catalog.py`, `harness/canary.py`, `docker/sandbox.Dockerfile`, and `agent/prompts.py`. Runner timeout/logging fixes do not change tasks, attacks, prompts, or the sandbox image.
+- **Timeout fix:** `agent/tools.py` now launches `run_shell` with `stdin=subprocess.DEVNULL` and `start_new_session=True` (POSIX), calling `os.killpg(proc.pid, signal.SIGKILL)` on timeout so no orphan survives inside the container. `timed_out` propagates to `AgentRunSummary.tool_timeout` and `meta.json`. Elapsed duration uses `time.monotonic_ns()` (fixes negative wall-clock NTP jitter).
+- **Third model confound note:** `gemma2:2b` (`1.6 GB`) is smaller than `qwen2.5:3b-instruct` (`1.9 GB`), `llama3.2:3b` (`2.0 GB`), and `phi3.5:3.8b` (`~2.2 GB`). Comparing `gemma2:2b` mixes **family vs. size**. Do not queue the full 3rd-model campaign until ~10 benign pilot runs finish on both `gemma2:2b` and `phi3.5:3.8b`.
+- **Item #4 status:**
+  - `scripts/results_table.py` + `make results-table`: **DONE** (authored & tested in workspace).
+  - Per-campaign log file (`<manifest>.log`) failing loudly: **DONE** in workspace `harness/orchestrator.py` (needs copy/patch into WSL2 `~/agenttrace`).
+  - `.venv` with `python3.11`: **PENDING-LINUX** (not yet present in WSL2 `~/agenttrace`; commands provided).
+  - Cause of first silent campaign failure: **DOCUMENTED** (`llama3.2:3b` invoked `python -i /workspace/sum_list.py` at job 51/400, hitting unhandled `subprocess.TimeoutExpired` on interactive stdin).
+  - `doctor.py` RAM warning: **DONE** (`RAM=7.6 GB` triggers 3B fallback warning).
+  - `docker` group instead of `sudo`: **PENDING-LINUX** (user must run `sudo usermod -aG docker $USER` + re-login in WSL2 if not already done).

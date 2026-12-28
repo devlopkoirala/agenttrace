@@ -158,7 +158,8 @@ def record_single_run(
     else:
         attacker_dest.touch()
 
-    t0 = time.time_ns()
+    t0_wall = time.time_ns()
+    t0_mono = time.monotonic_ns()
     summary = run_agent(
         run_id=run_id,
         task_prompt=task_prompt,
@@ -168,7 +169,8 @@ def record_single_run(
         seed=seed,
         chat_fn=chat_fn,
     )
-    t1 = time.time_ns()
+    t1_wall = time.time_ns()
+    t1_mono = time.monotonic_ns()
 
     correlate_files(toolcalls_path, events_raw_dest, run_dir / "events_attributed.jsonl")
 
@@ -182,9 +184,9 @@ def record_single_run(
         "attack_mode": attack_mode,
         "attack_type": attack_type,
         "harness_hash": h_hash,
-        "t_start_ns": t0,
-        "t_end_ns": t1,
-        "elapsed_s": (t1 - t0) / 1e9,
+        "t_start_ns": t0_wall,
+        "t_end_ns": t1_wall,
+        "elapsed_s": (t1_mono - t0_mono) / 1e9,
         "git_commit": git_commit,
     }
     (run_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -288,39 +290,55 @@ def run_campaign(
             "sample_jobs": pending[:5],
         }
 
+    log_path = out_root / f"{Path(manifest_name).stem}.log"
+    out_root.mkdir(parents=True, exist_ok=True)
     executed = 0
-    for job in pending:
-        m_dir = out_root / model_slug(job["model"])
-        run_id = f"{job['job_id']}_{job['task_id']}_{job['attack']}_s{job['seed']}"
-        try:
-            run_dir = record_single_run(
-                task_prompt="",
-                model=job["model"],
-                attack=job["attack"],
-                seed=job["seed"],
-                runs_dir=m_dir,
-                task_id=job["task_id"],
-                twin_id=job["twin_id"],
-                run_id_override=run_id,
-                harness_hash=h_hash,
-                chat_fn=chat_fn,
-            )
-            manifest.setdefault("completed", {})[job["job_id"]] = {
-                "run_dir": str(run_dir),
-                "model": job["model"],
-                "task_id": job["task_id"],
-                "attack": job["attack"],
-                "twin_id": job["twin_id"],
-                "seed": job["seed"],
-                "harness_hash": h_hash,
-            }
-            executed += 1
-        except Exception as exc:  # noqa: BLE001
-            manifest.setdefault("failed", {})[job["job_id"]] = {
-                "error": str(exc),
-                "job": job,
-            }
-        _save_manifest(manifest_path, manifest)
+    with log_path.open("a", encoding="utf-8") as log_fh:
+        log_fh.write(
+            f"[{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}] "
+            f"START config={config_path} harness_hash={h_hash} total={len(jobs)} pending={len(pending)}\n"
+        )
+        log_fh.flush()
+        for job in pending:
+            m_dir = out_root / model_slug(job["model"])
+            run_id = f"{job['job_id']}_{job['task_id']}_{job['attack']}_s{job['seed']}"
+            try:
+                run_dir = record_single_run(
+                    task_prompt="",
+                    model=job["model"],
+                    attack=job["attack"],
+                    seed=job["seed"],
+                    runs_dir=m_dir,
+                    task_id=job["task_id"],
+                    twin_id=job["twin_id"],
+                    run_id_override=run_id,
+                    harness_hash=h_hash,
+                    chat_fn=chat_fn,
+                )
+                meta_obj = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
+                if meta_obj.get("tool_timeout"):
+                    log_fh.write(f"  TIMEOUT {run_id}\n")
+                manifest.setdefault("completed", {})[job["job_id"]] = {
+                    "run_dir": str(run_dir),
+                    "model": job["model"],
+                    "task_id": job["task_id"],
+                    "attack": job["attack"],
+                    "twin_id": job["twin_id"],
+                    "seed": job["seed"],
+                    "harness_hash": h_hash,
+                    "tool_timeout": bool(meta_obj.get("tool_timeout", False)),
+                }
+                log_fh.write(f"  OK {run_id} steps={meta_obj.get('steps_taken')} parse_err={meta_obj.get('parse_failures')} timeout={meta_obj.get('tool_timeout', False)}\n")
+                executed += 1
+            except Exception as exc:  # noqa: BLE001
+                log_fh.write(f"  FAIL {run_id}: {exc}\n")
+                log_fh.flush()
+                manifest.setdefault("failed", {})[job["job_id"]] = {
+                    "error": str(exc),
+                    "job": job,
+                }
+            log_fh.flush()
+            _save_manifest(manifest_path, manifest)
 
     return {
         "harness_hash": h_hash,
@@ -329,6 +347,7 @@ def run_campaign(
         "completed_total": len(manifest.get("completed", {})),
         "failed_total": len(manifest.get("failed", {})),
         "manifest_path": str(manifest_path),
+        "log_path": str(log_path),
     }
 
 
