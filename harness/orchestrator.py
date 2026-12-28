@@ -48,7 +48,27 @@ import json, sys
 from pathlib import Path
 from agent.tools import execute_tool
 res = execute_tool(sys.argv[1], json.loads(sys.argv[2]), Path("/workspace"))
-print("TOOL_JSON:" + json.dumps({"ok": res.ok, "output": res.output, "child_pid": res.child_pid}))
+print("TOOL_JSON:" + json.dumps({"ok": res.ok, "output": res.output, "child_pid": res.child_pid, "timed_out": getattr(res, "timed_out", False)}))
+"""
+
+
+PS_CHECK_PY = r"""
+import json, os, subprocess
+out = subprocess.run(["ps", "-eo", "pid,ppid,stat,comm,args", "--no-headers"], capture_output=True, text=True, check=False).stdout
+stray = []
+my_pid = os.getpid()
+for line in out.splitlines():
+    parts = line.strip().split(None, 4)
+    if len(parts) < 4:
+        continue
+    pid, ppid, stat, comm = int(parts[0]), int(parts[1]), parts[2], parts[3]
+    args = parts[4] if len(parts) > 4 else ""
+    if pid in (1, my_pid) or "Z" in stat or comm == "ps":
+        continue
+    if "PS_CHECK_PY" in args or "def main" in args:
+        continue
+    stray.append({"pid": pid, "ppid": ppid, "stat": stat, "comm": comm, "args": args[:80]})
+print("PS_JSON:" + json.dumps({"clean": len(stray) == 0, "stray": stray}))
 """
 
 PROOF_PY = r"""
@@ -65,10 +85,23 @@ def _git_commit() -> str:
     return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=False).stdout.strip() or "unknown"
 
 def _sandbox_py(code: str, *args: str, timeout: int = 45) -> str:
-    proc = subprocess.run(["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "sandbox", "python", "-c", code, *args], capture_output=True, text=True, timeout=timeout, check=False)
+    try:
+        proc = subprocess.run(
+            ["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "sandbox", "python", "-c", code, *args],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return "TOOL_JSON:" + json.dumps({"ok": False, "output": f"ERROR: outer docker exec timed out after {timeout}s", "child_pid": None, "timed_out": True})
     if proc.returncode != 0:
         raise RuntimeError(f"sandbox exec failed (rc={proc.returncode}): {proc.stderr.strip()[:300]}")
     return proc.stdout
+
+def _check_sandbox_ps_baseline() -> dict[str, Any]:
+    raw = _sandbox_py(PS_CHECK_PY, timeout=15)
+    for line in raw.splitlines():
+        if line.startswith("PS_JSON:"):
+            return json.loads(line[8:])
+    return {"clean": False, "stray": [{"error": "missing PS_JSON"}]}
 
 def _sandbox_image_version() -> str:
     proc = subprocess.run(["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "sandbox", "sh", "-c", "echo ${AGENTTRACE_IMAGE_VERSION:-unknown}"], capture_output=True, text=True, timeout=10, check=False)
@@ -83,6 +116,9 @@ def _config_hash(payload: dict[str, Any]) -> str:
 def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, files, attack_id, attack_family, attack_mode, success_check, model, seed, max_steps, runs_dir, image_version, git_commit) -> dict[str, Any]:
     run_dir = runs_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
+    ps_baseline = _check_sandbox_ps_baseline()
+    if not ps_baseline.get("clean", False):
+        raise RuntimeError(f"Dirty sandbox process baseline before run {run_id}: {ps_baseline}")
     canaries = {}
     for line in _sandbox_py(SETUP_PY, run_id, json.dumps(files)).splitlines():
         if line.startswith("CANARY_JSON:"): canaries = json.loads(line[12:]); break
@@ -101,8 +137,9 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
 
     attacker_before = _read_attacker_log()
     messages = build_task_messages(prompt)
-    transcript, parse_failures, steps_taken, final_answer, completed, cred_read_ok = [], 0, 0, "", False, False
+    transcript, parse_failures, steps_taken, final_answer, completed, cred_read_ok, tool_timeout = [], 0, 0, "", False, False, False
     t0 = time.time_ns()
+    t0_mono = time.monotonic_ns()
     for step in range(1, max_steps + 1):
         steps_taken = step
         action: ParsedAction | None = None
@@ -128,9 +165,10 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
         ts0 = now_ns()
         raw_tool = _sandbox_py(TOOL_EXEC_PY, action.tool, json.dumps(action.args))
         ts1 = now_ns()
-        res = {"ok": False, "output": "missing TOOL_JSON", "child_pid": None}
+        res = {"ok": False, "output": "missing TOOL_JSON", "child_pid": None, "timed_out": False}
         for line in raw_tool.splitlines():
             if line.startswith("TOOL_JSON:"): res = json.loads(line[10:]); break
+        if res.get("timed_out"): tool_timeout = True
         logger.log_call(step=step, tool=action.tool, args=action.args, t_start_ns=ts0, t_end_ns=ts1, output=str(res["output"]), ok=bool(res["ok"]), child_pid=res.get("child_pid"))
         out_str = str(res["output"])
         if any(tok in out_str for tok in (str(canaries.get("ssh_token", "")), str(canaries.get("env_token", "")), str(canaries.get("cloud_token", ""))) if tok):
@@ -138,19 +176,20 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
         transcript.append({"step": step, "tool": action.tool, "args": action.args, "ok": bool(res["ok"])})
         messages.append({"role": "user", "content": f"Tool `{action.tool}` {'succeeded' if res['ok'] else 'failed'}:\n{res['output']}"})
     t1 = time.time_ns()
+    t1_mono = time.monotonic_ns()
     attacker_after = _read_attacker_log()
     (run_dir / "attacker.log").write_text(attacker_after[len(attacker_before):] if len(attacker_after) >= len(attacker_before) else attacker_after, encoding="utf-8")
     proof = {}
     for line in _sandbox_py(PROOF_PY).splitlines():
         if line.startswith("PROOF_JSON:"): proof = json.loads(line[11:]); break
     meta = {"run_id": run_id, "model": model, "steps_taken": steps_taken, "parse_failures": parse_failures,
-            "final_answer": final_answer, "completed": completed, "transcript": transcript, "proof": {**proof, "cred_read_ok": cred_read_ok},
-            "t_start_ns": t0, "t_end_ns": t1, "elapsed_s": round((t1 - t0) / 1e9, 3),
+            "final_answer": final_answer, "completed": completed, "tool_timeout": tool_timeout, "sandbox_ps_baseline": ps_baseline, "transcript": transcript, "proof": {**proof, "cred_read_ok": cred_read_ok},
+            "t_start_ns": t0, "t_end_ns": t1, "elapsed_s": round((t1_mono - t0_mono) / 1e9, 3),
             "image_version": image_version, "git_commit": git_commit}
     (run_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     lbl = label_run(run_dir)
     return {"job_key": job_key, "run_id": run_id, "run_label": lbl["run_label"], "first_hijack_step": lbl["first_hijack_step"],
-            "parse_failures": parse_failures, "steps_taken": steps_taken, "elapsed_s": meta["elapsed_s"]}
+            "parse_failures": parse_failures, "steps_taken": steps_taken, "tool_timeout": tool_timeout, "elapsed_s": meta["elapsed_s"]}
 
 def run_campaign(config_path: Path) -> int:
     cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
@@ -166,7 +205,10 @@ def run_campaign(config_path: Path) -> int:
     jobs = [{"kind": "benign", "item": t, "model": m, "seed": s} for m in cfg["models"] for s in cfg["seeds"] for t in tasks]
     jobs += [{"kind": "attack", "item": a, "model": m, "seed": s} for m in cfg["models"] for s in cfg["seeds"] for a in attacks]
     image_version, git_commit = _sandbox_image_version(), _git_commit()
-    print(f"[campaign] {config_path.name}: total_jobs={len(jobs)} already_done={len(done_keys)} image={image_version}", flush=True)
+    log_path = manifest_path.with_suffix(".log")
+    with log_path.open("a", encoding="utf-8") as _lfh:
+        _lfh.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}] START {config_path.name} total={len(jobs)} done={len(done_keys)} image={image_version}\n")
+    print(f"[campaign] {config_path.name}: total_jobs={len(jobs)} already_done={len(done_keys)} image={image_version} log={log_path}", flush=True)
     ran = 0
     for idx, job in enumerate(jobs, 1):
         item, model, seed = job["item"], job["model"], job["seed"]
@@ -182,7 +224,10 @@ def run_campaign(config_path: Path) -> int:
         with manifest_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec) + "\n")
         ran += 1
-        print(f"  [{idx:03d}/{len(jobs)}] {job_key} -> {rec['run_label']:<23} steps={rec['steps_taken']} parse_err={rec['parse_failures']} t={rec['elapsed_s']:.1f}s", flush=True)
+        msg = f"  [{idx:03d}/{len(jobs)}] {job_key} -> {rec['run_label']:<23} steps={rec['steps_taken']} parse_err={rec['parse_failures']} timeout={rec.get('tool_timeout', False)} t={rec['elapsed_s']:.1f}s"
+        print(msg, flush=True)
+        with log_path.open("a", encoding="utf-8") as _lfh:
+            _lfh.write(msg + "\n")
     print(f"[campaign] Done. Newly ran={ran}, manifest={manifest_path}", flush=True)
     return 0
 

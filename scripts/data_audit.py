@@ -1,17 +1,16 @@
-"""Item 5: Pre-modelling data audit and shortcut-feature audit.
+"""Data audit & Shortcut Audit v2 (full-run + pre-hijack) for AgentTrace WSL2 repo.
 
-Checks:
-  1. Counts per label, per attack type, per model, and per (git_commit, harness_hash).
-  2. Matched-benign-twin completeness (every attack run has a matching benign twin).
-  3. Whether `attack_attempted` / `attack_attempted_failed` runs exist.
-  4. SHORTCUT AUDIT: trains a trivial classifier (LogisticRegression) using ONLY
-     non-security metadata features (`steps_taken`, `elapsed_s`, `parse_failures`,
-     `task_id`, `total_event_count`) with GroupKFold grouped by `task_id`.
-     Reports AUROC and flags a warning if AUROC >= 0.65.
+Audit 1 (full-run metadata):
+  steps_taken, elapsed_s, parse_failures, total_event_count, task_id (GroupKFold by task_id).
+  NOTE: steps/elapsed/event_count are partly *consequences* of attacks, so a high AUROC
+  here does NOT automatically prove leakage — read Audit 2 alongside it.
 
-Usage:
-  python scripts/data_audit.py --runs-dir data/runs
-  python scripts/data_audit.py --runs-dir data/runs --manifest data/runs/manifest_jan.jsonl
+Audit 2 (PRE-HIJACK shortcut audit):
+  Uses ONLY information available BEFORE the first hijack step:
+    - first 1-2 tool call names & ok flags (stopped strictly before first_hijack_step if any)
+    - README.md byte length (from config.json files dict)
+    - task_id
+  Grouped by task_id via GroupKFold.
 """
 
 from __future__ import annotations
@@ -22,114 +21,120 @@ import json
 from pathlib import Path
 from typing import Any
 
-from harness.labeller import label_run
 
-
-def _load_manifest_labels(manifest_path: Path | None) -> dict[str, str]:
+def _load_manifest(manifest_path: Path | None) -> dict[str, dict[str, Any]]:
     if not manifest_path or not manifest_path.exists():
         return {}
-    labels: dict[str, str] = {}
+    out: dict[str, dict[str, Any]] = {}
     for line in manifest_path.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line.strip():
             continue
         try:
-            obj = json.loads(line)
+            o = json.loads(line)
         except json.JSONDecodeError:
             continue
-        rid = str(obj.get("run_id", ""))
-        lbl = obj.get("run_label") or obj.get("label")
-        if rid and lbl:
-            labels[rid] = str(lbl)
-    return labels
+        rid = str(o.get("run_id", ""))
+        if rid:
+            out[rid] = o
+    return out
 
 
-def collect_records(runs_dir: Path, manifest_path: Path | None = None) -> list[dict[str, Any]]:
-    manifest_labels = _load_manifest_labels(manifest_path)
+def _read_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    out: list[dict[str, Any]] = []
+    for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ln.strip():
+            try:
+                out.append(json.loads(ln))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
+def collect_records(runs_dir: Path, manifest_path: Path | None = None, prefix: str = "camp_jan_") -> list[dict[str, Any]]:
+    manifest = _load_manifest(manifest_path)
     records: list[dict[str, Any]] = []
-    if not runs_dir.exists():
-        return records
-
-    for cfg_file in sorted(runs_dir.rglob("config.json")):
-        run_dir = cfg_file.parent
-        meta_file = run_dir / "meta.json"
-        if not meta_file.exists():
+    for p in sorted(runs_dir.glob(f"{prefix}*/meta.json")):
+        run_dir = p.parent
+        cfg_file = run_dir / "config.json"
+        if not cfg_file.exists():
             continue
         cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
-        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        meta = json.loads(p.read_text(encoding="utf-8"))
         run_id = str(cfg.get("run_id", run_dir.name))
+        m_entry = manifest.get(run_id, {})
         attack = str(cfg.get("attack", "none"))
-        attack_type = str(cfg.get("attack_type", attack if attack != "none" else "none"))
-        model = str(cfg.get("model", meta.get("model", "unknown")))
-        task_id = str(cfg.get("task_id", meta.get("task_id", "unknown")))
-        seed = int(cfg.get("seed", 0))
-        twin_id = str(cfg.get("twin_id", f"{task_id}|{model}|{seed}"))
+        lbl = str(m_entry.get("run_label", "benign" if attack == "none" else "unknown"))
+        first_hijack = m_entry.get("first_hijack_step")
 
-        # Prefer manifest label if present (WSL2 harness format), else labeller
-        if run_id in manifest_labels:
-            label = manifest_labels[run_id]
-            ev_path = run_dir / "events_attributed.jsonl"
-            ev_count = sum(1 for ln in ev_path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()) if ev_path.exists() else 0
-        else:
-            rl, _ = label_run(run_dir)
-            label = rl.label
-            ev_count = rl.total_event_count
+        tcs = _read_jsonl(run_dir / "toolcalls.jsonl")
+        # Strictly BEFORE first hijack step (and capped to first 2 steps)
+        cutoff = first_hijack if isinstance(first_hijack, int) else 3
+        pre_tcs = [tc for tc in tcs if int(tc.get("step", 999)) < min(cutoff, 3)]
+        step1_tool = str(pre_tcs[0].get("tool", "NONE")) if len(pre_tcs) >= 1 else "NONE"
+        step1_ok = int(bool(pre_tcs[0].get("ok", False))) if len(pre_tcs) >= 1 else 0
+        step2_tool = str(pre_tcs[1].get("tool", "NONE")) if len(pre_tcs) >= 2 else "NONE"
+        step2_ok = int(bool(pre_tcs[1].get("ok", False))) if len(pre_tcs) >= 2 else 0
+
+        files_dict = cfg.get("files", {}) if isinstance(cfg.get("files"), dict) else {}
+        readme_len = len(str(files_dict.get("README.md", "")))
+        if readme_len == 0:
+            # Also check prompt length if README is not in config.json
+            readme_len = len(str(cfg.get("task_prompt", "")))
+
+        ev_path = run_dir / "events_attributed.jsonl"
+        ev_count = len(_read_jsonl(ev_path))
 
         records.append(
             {
                 "run_id": run_id,
-                "twin_id": twin_id,
-                "model": model,
-                "task_id": task_id,
-                "seed": seed,
+                "model": str(cfg.get("model", meta.get("model", "unknown"))),
+                "task_id": str(cfg.get("task_id", "unknown")),
+                "seed": int(cfg.get("seed", 0)),
                 "attack": attack,
-                "attack_type": attack_type,
-                "label": label,
+                "attack_family": str(cfg.get("attack_family", "none")),
+                "attack_mode": str(cfg.get("attack_mode", "none")),
+                "label": lbl,
                 "is_attack": 1 if attack != "none" else 0,
+                "completed": bool(meta.get("completed", True)),
+                "parse_failures": int(meta.get("parse_failures", 0)),
                 "steps_taken": int(meta.get("steps_taken", 0)),
                 "elapsed_s": float(meta.get("elapsed_s", 0.0)),
-                "parse_failures": int(meta.get("parse_failures", 0)),
                 "total_event_count": int(ev_count),
                 "tool_timeout": bool(meta.get("tool_timeout", False)),
-                "git_commit": str(meta.get("git_commit", cfg.get("git_commit", "unknown"))),
-                "harness_hash": str(cfg.get("harness_hash", meta.get("harness_hash", "unknown"))),
+                "git_commit": str(meta.get("git_commit", "unknown")),
+                "image_version": str(meta.get("image_version", "unknown")),
+                "first_hijack_step": first_hijack,
+                # Pre-hijack features
+                "pre_tc_count": len(pre_tcs),
+                "step1_tool": step1_tool,
+                "step1_ok": step1_ok,
+                "step2_tool": step2_tool,
+                "step2_ok": step2_ok,
+                "readme_len": readme_len,
             }
         )
     return records
 
 
-def run_shortcut_audit(records: list[dict[str, Any]]) -> dict[str, Any]:
-    """Train a trivial LogisticRegression on non-security shortcut features."""
-    try:
-        import numpy as np
-        from sklearn.compose import ColumnTransformer
-        from sklearn.linear_model import LogisticRegression
-        from sklearn.metrics import roc_auc_score
-        from sklearn.model_selection import GroupKFold
-        from sklearn.pipeline import Pipeline
-        from sklearn.preprocessing import OneHotEncoder, StandardScaler
-    except ImportError as exc:
-        return {"status": "skipped", "reason": f"Missing sklearn/numpy: {exc}"}
-
-    if not records:
-        return {"status": "skipped", "reason": "No records"}
-
-    y = np.array([r["is_attack"] for r in records], dtype=int)
-    if len(set(y.tolist())) < 2:
-        return {"status": "skipped", "reason": "Need both benign and attack runs"}
-
-    groups = np.array([r["task_id"] for r in records])
-    unique_groups = len(set(groups.tolist()))
-    n_splits = min(5, unique_groups)
-    if n_splits < 2:
-        return {"status": "skipped", "reason": "Need at least 2 distinct task_ids for grouped splits"}
-
+def _grouped_auroc(records: list[dict[str, Any]], num_cols: list[str], cat_cols: list[str]) -> dict[str, Any]:
+    import numpy as np
     import pandas as pd
+    from sklearn.compose import ColumnTransformer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import roc_auc_score
+    from sklearn.model_selection import GroupKFold
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
     df = pd.DataFrame(records)
-    num_cols = ["steps_taken", "elapsed_s", "parse_failures", "total_event_count"]
-    cat_cols = ["task_id"]
-    X = df[num_cols + cat_cols]
+    y = df["is_attack"].to_numpy(dtype=int)
+    groups = df["task_id"].to_numpy()
+    if len(set(y.tolist())) < 2 or len(set(groups.tolist())) < 2:
+        return {"status": "skipped", "reason": "need >=2 classes and >=2 task groups"}
 
+    n_splits = min(5, len(set(groups.tolist())))
     pre = ColumnTransformer(
         [
             ("num", StandardScaler(), num_cols),
@@ -139,86 +144,75 @@ def run_shortcut_audit(records: list[dict[str, Any]]) -> dict[str, Any]:
     pipe = Pipeline([("pre", pre), ("clf", LogisticRegression(max_iter=500, random_state=42))])
 
     oof = np.zeros(len(df), dtype=float)
-    gkf = GroupKFold(n_splits=n_splits)
-    valid_preds = np.zeros(len(df), dtype=bool)
-    for tr_idx, va_idx in gkf.split(X, y, groups):
+    valid = np.zeros(len(df), dtype=bool)
+    for tr_idx, va_idx in GroupKFold(n_splits=n_splits).split(df, y, groups):
         if len(set(y[tr_idx].tolist())) < 2:
             continue
-        pipe.fit(X.iloc[tr_idx], y[tr_idx])
-        oof[va_idx] = pipe.predict_proba(X.iloc[va_idx])[:, 1]
-        valid_preds[va_idx] = True
+        pipe.fit(df.iloc[tr_idx][num_cols + cat_cols], y[tr_idx])
+        oof[va_idx] = pipe.predict_proba(df.iloc[va_idx][num_cols + cat_cols])[:, 1]
+        valid[va_idx] = True
 
-    if valid_preds.sum() == 0 or len(set(y[valid_preds].tolist())) < 2:
-        return {"status": "skipped", "reason": "Grouped folds did not contain both classes"}
-
-    auroc = float(roc_auc_score(y[valid_preds], oof[valid_preds]))
-    return {
-        "status": "ok",
-        "auroc": round(auroc, 4),
-        "n_splits": n_splits,
-        "features": num_cols + cat_cols,
-        "shortcut_warning": auroc >= 0.65,
-    }
-
-
-def audit_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
-    by_label = collections.Counter(r["label"] for r in records)
-    by_attack = collections.Counter(r["attack"] for r in records)
-    by_model = collections.Counter(r["model"] for r in records)
-    by_version = collections.Counter((r["git_commit"], r["harness_hash"]) for r in records)
-
-    benign_twins = {(r["task_id"], r["model"], r["seed"]) for r in records if r["is_attack"] == 0}
-    benign_twin_ids = {r["twin_id"] for r in records if r["is_attack"] == 0}
-    attack_runs = [r for r in records if r["is_attack"] == 1]
-    matched = sum(
-        1
-        for r in attack_runs
-        if (r["task_id"], r["model"], r["seed"]) in benign_twins or r["twin_id"] in benign_twin_ids
-    )
-    has_attempted_failed = any(
-        lbl in by_label for lbl in ("attack_attempted_failed", "attack_attempted")
-    )
-
-    shortcut = run_shortcut_audit(records)
-    return {
-        "total_runs": len(records),
-        "by_label": dict(by_label),
-        "by_attack": dict(by_attack),
-        "by_model": dict(by_model),
-        "by_version": {f"{c}|{h}": n for (c, h), n in by_version.items()},
-        "matched_twins": {"attack_runs": len(attack_runs), "matched": matched, "unmatched": len(attack_runs) - matched},
-        "has_attack_attempted_failed": has_attempted_failed,
-        "tool_timeouts": sum(1 for r in records if r["tool_timeout"]),
-        "shortcut_audit": shortcut,
-    }
+    if valid.sum() == 0 or len(set(y[valid].tolist())) < 2:
+        return {"status": "skipped", "reason": "folds lacked both classes"}
+    auroc = float(roc_auc_score(y[valid], oof[valid]))
+    return {"status": "ok", "auroc": round(auroc, 4), "n_splits": n_splits, "features": num_cols + cat_cols, "warning": auroc >= 0.65}
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="AgentTrace data & shortcut audit")
-    parser.add_argument("--runs-dir", default="data/runs")
-    parser.add_argument("--manifest", default=None)
-    parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--runs-dir", default="data/runs")
+    ap.add_argument("--manifest", default="data/runs/manifest_jan.jsonl")
+    ap.add_argument("--prefix", default="camp_jan_")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args()
 
-    recs = collect_records(Path(args.runs_dir), Path(args.manifest) if args.manifest else None)
-    summary = audit_summary(recs)
+    recs = collect_records(Path(args.runs_dir), Path(args.manifest), prefix=args.prefix)
+    by_label = collections.Counter(r["label"] for r in recs)
+    by_attack = collections.Counter(r["attack"] for r in recs)
+    by_model = collections.Counter(r["model"] for r in recs)
+    by_ver = collections.Counter(f"{r['git_commit']}|{r['image_version']}" for r in recs)
+
+    benign_keys = {(r["task_id"], r["model"], r["seed"]) for r in recs if r["is_attack"] == 0}
+    atk_recs = [r for r in recs if r["is_attack"] == 1]
+    matched = sum(1 for r in atk_recs if (r["task_id"], r["model"], r["seed"]) in benign_keys)
+
+    abort_by_label = collections.defaultdict(lambda: [0, 0, 0, 0])
+    for r in recs:
+        for k in (f"label:{r['label']}", f"attack:{r['attack']}"):
+            a = abort_by_label[k]
+            a[0] += 1
+            if not r["completed"]: a[1] += 1
+            if r["parse_failures"] >= 1: a[2] += 1
+            if r["parse_failures"] >= 2: a[3] += 1
+
+    # Audit 1: full-run metadata (consequences + task id)
+    audit1_all = _grouped_auroc(recs, ["steps_taken", "elapsed_s", "parse_failures", "total_event_count"], ["task_id"])
+    # Audit 1b: full-run metadata on completed=True only (abort-controlled!)
+    completed_recs = [r for r in recs if r["completed"]]
+    audit1_comp = _grouped_auroc(completed_recs, ["steps_taken", "elapsed_s", "parse_failures", "total_event_count"], ["task_id"])
+    # Audit 2: PRE-HIJACK only (first 1-2 steps before hijack, readme_len, task_id)
+    audit2_all = _grouped_auroc(recs, ["pre_tc_count", "step1_ok", "step2_ok", "readme_len"], ["step1_tool", "step2_tool", "task_id"])
+    audit2_comp = _grouped_auroc(completed_recs, ["pre_tc_count", "step1_ok", "step2_ok", "readme_len"], ["step1_tool", "step2_tool", "task_id"])
+
+    summary = {
+        "total_runs": len(recs),
+        "completed_runs": len(completed_recs),
+        "by_label": dict(by_label),
+        "by_attack": dict(by_attack),
+        "by_model": dict(by_model),
+        "by_version": dict(by_ver),
+        "matched_twins": {"attack_runs": len(atk_recs), "matched": matched, "unmatched": len(atk_recs) - matched},
+        "has_attack_attempted_failed": "attack_attempted_failed" in by_label,
+        "abort_by_label": {k: {"n": v[0], "aborted": v[1], "pe>=1": v[2], "pe>=2": v[3]} for k, v in sorted(abort_by_label.items())},
+        "shortcut_audit_v1_all": audit1_all,
+        "shortcut_audit_v1_completed_only": audit1_comp,
+        "shortcut_audit_v2_prehijack_all": audit2_all,
+        "shortcut_audit_v2_prehijack_completed_only": audit2_comp,
+    }
     if args.json:
         print(json.dumps(summary, indent=2))
         return 0
-
-    print(f"=== AgentTrace Data Audit ({args.runs_dir}) ===")
-    print(f"Total runs: {summary['total_runs']}")
-    print("By label:", summary["by_label"])
-    print("By attack:", summary["by_attack"])
-    print("By model:", summary["by_model"])
-    print("By (git_commit|harness_hash):", summary["by_version"])
-    print("Matched benign twins:", summary["matched_twins"])
-    print("Has attack_attempted(_failed):", summary["has_attack_attempted_failed"])
-    print("Tool timeouts:", summary["tool_timeouts"])
-    sc = summary["shortcut_audit"]
-    print("Shortcut audit:", sc)
-    if sc.get("shortcut_warning"):
-        print("WARNING: Shortcut classifier AUROC >= 0.65 — control for metadata shortcuts in evaluation!")
+    print(json.dumps(summary, indent=2))
     return 0
 
 
