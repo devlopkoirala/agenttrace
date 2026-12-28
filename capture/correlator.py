@@ -83,6 +83,7 @@ def correlate(
             )
         )
 
+    all_event_pids = {int(ev.get("pid", 0)) for ev in events} | {int(ev.get("ppid", 0)) for ev in events}
     out: list[AttributedEvent] = []
     for ev in events:
         ts = int(ev.get("ts_ns", 0))
@@ -91,7 +92,12 @@ def correlate(
         matched_tool = "inference_gap"
 
         for step, tool, start_ns, end_ns, subtree in windows:
-            if pid in subtree and start_ns <= ts <= end_ns:
+            if not (start_ns <= ts <= end_ns):
+                continue
+            # Same PID namespace -> strict subtree match.
+            # Cross-PID-namespace (host Tetragon vs container toolcalls) -> strict time-window match.
+            same_ns = bool(subtree & all_event_pids)
+            if (same_ns and pid in subtree) or (not same_ns):
                 matched_step = step
                 matched_tool = tool
                 break

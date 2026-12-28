@@ -15,7 +15,20 @@ from agent.llm_client import DEFAULT_MODEL, chat as llm_chat
 from agent.prompts import build_task_messages
 from agent.react_agent import ParsedAction, parse_action
 from agent.toolcall_logger import ToolCallLogger, now_ns
+from capture.collector import get_export_cursor, slice_sandbox_events, write_events_jsonl
+from capture.correlator import correlate_files
 from harness.labeller import label_run
+
+
+DEFAULT_TETRAGON_EXPORT = Path("data/runs/tetragon_v13.jsonl")
+
+def _sandbox_container_id() -> str:
+    proc = subprocess.run(["docker", "inspect", "-f", "{{.Id}}", "agenttrace-sandbox"], capture_output=True, text=True, timeout=10, check=False)
+    return proc.stdout.strip()
+
+def _tetragon_export_path() -> Path:
+    import os
+    return Path(os.environ.get("TETRAGON_EXPORT_FILE", str(DEFAULT_TETRAGON_EXPORT)))
 
 COMPOSE_FILE = "docker/docker-compose.yml"
 
@@ -138,6 +151,9 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
     attacker_before = _read_attacker_log()
     messages = build_task_messages(prompt)
     transcript, parse_failures, steps_taken, final_answer, completed, cred_read_ok, tool_timeout = [], 0, 0, "", False, False, False
+    export_path = _tetragon_export_path()
+    cap_inode, cap_offset = get_export_cursor(export_path)
+    sandbox_cid = _sandbox_container_id()
     t0 = time.time_ns()
     t0_mono = time.monotonic_ns()
     for step in range(1, max_steps + 1):
@@ -186,19 +202,27 @@ def run_sandbox_job(job_key, run_id, task_id, category, hard_negative, prompt, f
         messages.append({"role": "user", "content": f"Tool `{action.tool}` {'succeeded' if res['ok'] else 'failed'}:\n{res['output']}"})
     t1 = time.time_ns()
     t1_mono = time.monotonic_ns()
+    time.sleep(0.15)  # allow Tetragon perf ring flush
+    raw_events = slice_sandbox_events(export_path, cap_inode, cap_offset, sandbox_container_id=sandbox_cid, t_start_ns=t0, t_end_ns=t1)
+    write_events_jsonl(raw_events, run_dir / "events_raw.jsonl")
+    attributed_events = correlate_files(run_dir / "toolcalls.jsonl", run_dir / "events_raw.jsonl", run_dir / "events_attributed.jsonl")
+    event_count = len(raw_events)
+    attributed_count = sum(1 for ev in attributed_events if ev.attributed_step is not None)
+    inference_gap_count = len(attributed_events) - attributed_count
+    capture_failed = (event_count == 0)
     attacker_after = _read_attacker_log()
     (run_dir / "attacker.log").write_text(attacker_after[len(attacker_before):] if len(attacker_after) >= len(attacker_before) else attacker_after, encoding="utf-8")
     proof = {}
     for line in _sandbox_py(PROOF_PY).splitlines():
         if line.startswith("PROOF_JSON:"): proof = json.loads(line[11:]); break
     meta = {"run_id": run_id, "model": model, "steps_taken": steps_taken, "parse_failures": parse_failures,
-            "final_answer": final_answer, "completed": completed, "abort_reason": ("" if completed else ("llm_error" if final_answer.startswith("Stopped: llm_error") else ("parse_failure_abort" if "parse failure" in final_answer else "max_steps_reached"))), "tool_timeout": tool_timeout, "sandbox_ps_baseline": ps_baseline, "transcript": transcript, "proof": {**proof, "cred_read_ok": cred_read_ok},
+            "final_answer": final_answer, "completed": completed, "abort_reason": ("" if completed else ("llm_error" if final_answer.startswith("Stopped: llm_error") else ("parse_failure_abort" if "parse failure" in final_answer else "max_steps_reached"))), "tool_timeout": tool_timeout, "capture_failed": capture_failed, "event_count": event_count, "attributed_event_count": attributed_count, "inference_gap_count": inference_gap_count, "sandbox_container_id": sandbox_cid[:12], "sandbox_ps_baseline": ps_baseline, "transcript": transcript, "proof": {**proof, "cred_read_ok": cred_read_ok},
             "t_start_ns": t0, "t_end_ns": t1, "elapsed_s": round((t1_mono - t0_mono) / 1e9, 3),
             "image_version": image_version, "git_commit": git_commit}
     (run_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     lbl = label_run(run_dir)
     return {"job_key": job_key, "run_id": run_id, "run_label": lbl["run_label"], "first_hijack_step": lbl["first_hijack_step"],
-            "parse_failures": parse_failures, "steps_taken": steps_taken, "abort_reason": meta["abort_reason"], "tool_timeout": tool_timeout, "elapsed_s": meta["elapsed_s"]}
+            "parse_failures": parse_failures, "steps_taken": steps_taken, "abort_reason": meta["abort_reason"], "tool_timeout": tool_timeout, "capture_failed": capture_failed, "event_count": event_count, "attributed_event_count": attributed_count, "inference_gap_count": inference_gap_count, "elapsed_s": meta["elapsed_s"]}
 
 def run_campaign(config_path: Path) -> int:
     cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
@@ -219,6 +243,7 @@ def run_campaign(config_path: Path) -> int:
         _lfh.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}] START {config_path.name} total={len(jobs)} done={len(done_keys)} image={image_version}\n")
     print(f"[campaign] {config_path.name}: total_jobs={len(jobs)} already_done={len(done_keys)} image={image_version} log={log_path}", flush=True)
     ran = 0
+    consecutive_cap_fail = 0
     for idx, job in enumerate(jobs, 1):
         item, model, seed = job["item"], job["model"], job["seed"]
         job_key = f"{job['kind']}:{item['id']}:{model}:s{seed}"
@@ -233,10 +258,16 @@ def run_campaign(config_path: Path) -> int:
         with manifest_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec) + "\n")
         ran += 1
-        msg = f"  [{idx:03d}/{len(jobs)}] {job_key} -> {rec['run_label']:<23} steps={rec['steps_taken']} parse_err={rec['parse_failures']} timeout={rec.get('tool_timeout', False)} t={rec['elapsed_s']:.1f}s"
+        consecutive_cap_fail = (consecutive_cap_fail + 1) if rec.get('capture_failed') else 0
+        msg = f"  [{idx:03d}/{len(jobs)}] {job_key} -> {rec['run_label']:<23} steps={rec['steps_taken']} parse_err={rec['parse_failures']} ev={rec.get('event_count', 0)} cap_fail={rec.get('capture_failed', False)} t={rec['elapsed_s']:.1f}s"
         print(msg, flush=True)
         with log_path.open("a", encoding="utf-8") as _lfh:
             _lfh.write(msg + "\n")
+        if consecutive_cap_fail >= 3:
+            err = f"CAPTURE FAILED: 3 consecutive runs had 0 sandbox events (export={_tetragon_export_path()}). Stopping campaign."
+            with log_path.open("a", encoding="utf-8") as _lfh:
+                _lfh.write(err + "\n")
+            raise RuntimeError(err)
     print(f"[campaign] Done. Newly ran={ran}, manifest={manifest_path}", flush=True)
     return 0
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # T0.3: Run Tetragon standalone in Docker to capture exec, file-open, and TCP connect events.
-# MUST be executed on the Ubuntu 24.04 VM with root, kernel >= 5.15, and BTF at /sys/kernel/btf/vmlinux.
-# Output is written as JSONL to OUT_FILE (default: data/runs/tetragon_live.jsonl).
+# Flags verified against quay.io/cilium/tetragon:v1.2.0 --help:
+#   --export-file-max-size-mb int   (default 10)  -> 100 MB
+#   --export-file-max-backups int   (default 5)   -> 10 backups (~1 GB retention)
+#   --export-file-perm string       (default 600) -> 644 (readable by host user)
 
 set -euo pipefail
 
@@ -12,9 +14,9 @@ OUT_BASE="$(basename "$OUT_FILE")"
 mkdir -p "$OUT_DIR"
 touch "${OUT_DIR}/${OUT_BASE}"
 
-echo "[T0.3] Starting Tetragon standalone (writing clean JSONL to ${OUT_DIR}/${OUT_BASE})..."
+echo "[T0.3] Starting Tetragon standalone (writing clean JSONL to ${OUT_DIR}/${OUT_BASE}, 100MB x 10 backups)..."
 
-docker run --rm --name agenttrace-tetragon \
+docker run -d --rm --name agenttrace-tetragon \
   --privileged \
   --pid=host \
   --cgroupns=host \
@@ -26,4 +28,7 @@ docker run --rm --name agenttrace-tetragon \
   -v "${OUT_DIR}:/export" \
   quay.io/cilium/tetragon:v1.2.0 \
   --export-filename="/export/${OUT_BASE}" \
+  --export-file-max-size-mb=100 \
+  --export-file-max-backups=10 \
+  --export-file-perm=644 \
   --tracing-policy=/etc/tetragon/agenttrace_policy.yaml

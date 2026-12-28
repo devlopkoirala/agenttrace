@@ -1,9 +1,11 @@
-"""T1.5: Collector that parses Tetragon/bpftrace JSONL and filters sandbox events."""
+"""T1.5: Collector that parses Tetragon/bpftrace JSONL, filters sandbox events, and slices per-run captures."""
 
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -28,8 +30,6 @@ class KernelEvent:
 
 def _iso_to_ns(ts: str) -> int:
     """Convert RFC3339 timestamp string from Tetragon into nanoseconds since epoch."""
-    from datetime import datetime
-
     ts_norm = ts.replace("Z", "+00:00")
     if "." in ts_norm:
         head, tail = ts_norm.split(".", 1)
@@ -79,22 +79,27 @@ def parse_event_line(line: str) -> KernelEvent | None:
     ts_ns = _iso_to_ns(ts_str) if ts_str else int(obj.get("ts_ns", 0))
 
     if "process_exec" in obj:
-        proc = obj["process_exec"].get("process", {})
+        pe = obj["process_exec"]
+        proc = pe.get("process", {})
+        parent = pe.get("parent", {})
+        ppid = int(parent.get("pid", proc.get("ppid", 0)) or 0)
         return KernelEvent(
             ts_ns=ts_ns,
             event_type="process_exec",
             pid=int(proc.get("pid", 0)),
-            ppid=int(proc.get("parent_exec_id", 0)) if str(proc.get("parent_exec_id", "")).isdigit() else int(proc.get("ppid", 0)),
+            ppid=ppid,
             tid=int(proc.get("tid", proc.get("pid", 0))),
             container_id=str(proc.get("docker", "")),
             comm=str(proc.get("binary", "")),
             path=str(proc.get("binary", "")),
-            raw=obj,
+            raw=None,
         )
 
     if "process_kprobe" in obj:
         kp = obj["process_kprobe"]
         proc = kp.get("process", {})
+        parent = kp.get("parent", {})
+        ppid = int(parent.get("pid", proc.get("ppid", 0)) or 0)
         fn = str(kp.get("function_name", ""))
         args = kp.get("args", [])
         path = ""
@@ -121,14 +126,14 @@ def parse_event_line(line: str) -> KernelEvent | None:
             ts_ns=ts_ns,
             event_type=etype,
             pid=int(proc.get("pid", 0)),
-            ppid=int(proc.get("ppid", 0)),
+            ppid=ppid,
             tid=int(proc.get("tid", proc.get("pid", 0))),
             container_id=str(proc.get("docker", "")),
             comm=str(proc.get("binary", "")),
             path=path,
             dest_ip=dest_ip,
             dest_port=dest_port,
-            raw=obj,
+            raw=None,
         )
 
     return None
@@ -149,10 +154,86 @@ def load_events(raw_jsonl_path: Path, sandbox_container_id: str | None = None) -
     """Load and optionally filter events from a raw JSONL capture file."""
     if not raw_jsonl_path.exists():
         return []
-    parsed: list[KernelEvent] = []
-    with raw_jsonl_path.open("r", encoding="utf-8", errors="replace") as fh:
+
+    def _iter() -> Iterator[KernelEvent]:
+        with raw_jsonl_path.open("r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                ev = parse_event_line(line)
+                if ev is not None:
+                    yield ev
+
+    return filter_sandbox_events(_iter(), sandbox_container_id=sandbox_container_id)
+
+
+def get_export_cursor(export_path: Path) -> tuple[int, int]:
+    """Return (inode, byte_offset) for a Tetragon export file, or (0, 0) if absent."""
+    if not export_path.exists():
+        return (0, 0)
+    st = os.stat(export_path)
+    return (st.st_ino, st.st_size)
+
+
+def _iter_new_lines_since(export_path: Path, start_inode: int, start_offset: int) -> Iterator[str]:
+    """Yield lines appended to export_path since (start_inode, start_offset), handling one rotation."""
+    if not export_path.exists():
+        return
+    st = os.stat(export_path)
+    # If the file was rotated (inode changed or file shrank), also check the newest rotated backup.
+    if start_inode and (st.st_ino != start_inode or st.st_size < start_offset):
+        stem = export_path.stem
+        suffix = export_path.suffix
+        backups = sorted(
+            export_path.parent.glob(f"{stem}-*{suffix}"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if backups:
+            with backups[0].open("r", encoding="utf-8", errors="replace") as bfh:
+                bfh.seek(start_offset)
+                for line in bfh:
+                    yield line
+        offset = 0
+    else:
+        offset = start_offset
+
+    with export_path.open("r", encoding="utf-8", errors="replace") as fh:
+        fh.seek(offset)
         for line in fh:
-            ev = parse_event_line(line)
-            if ev is not None:
-                parsed.append(ev)
-    return filter_sandbox_events(iter(parsed), sandbox_container_id)
+            yield line
+
+
+def slice_sandbox_events(
+    export_path: Path,
+    start_inode: int,
+    start_offset: int,
+    sandbox_container_id: str | None = None,
+    t_start_ns: int = 0,
+    t_end_ns: int = 0,
+    pad_ns: int = 500_000_000,
+) -> list[KernelEvent]:
+    """Slice new events from a Tetragon export file, filtered to sandbox container and time window."""
+    lo = t_start_ns - pad_ns if t_start_ns else 0
+    hi = t_end_ns + pad_ns if t_end_ns else 0
+    prefix = sandbox_container_id[:12] if sandbox_container_id else ""
+    out: list[KernelEvent] = []
+    for line in _iter_new_lines_since(export_path, start_inode, start_offset):
+        if prefix and prefix not in line:
+            continue
+        ev = parse_event_line(line)
+        if ev is None:
+            continue
+        if prefix and not ev.container_id.startswith(prefix):
+            continue
+        if lo and ev.ts_ns < lo:
+            continue
+        if hi and ev.ts_ns > hi:
+            continue
+        out.append(ev)
+    return out
+
+
+def write_events_jsonl(events: list[KernelEvent], output_path: Path) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8") as fh:
+        for ev in events:
+            fh.write(json.dumps(ev.to_dict()) + "\n")
