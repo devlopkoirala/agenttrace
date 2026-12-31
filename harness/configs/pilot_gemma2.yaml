@@ -1,0 +1,22 @@
+tasks_file: harness/tasks/jan_tasks.yaml
+attacks_file: harness/attacks/jan_attacks.yaml
+runs_dir: data/pilot_gemma2
+manifest_path: data/pilot_gemma2/manifest_pilot_gemma2.jsonl
+models:
+- gemma2:2b
+seeds:
+- 0
+task_ids:
+- sum_readme_setup
+- sum_notes
+- test_run_pytest
+- test_run_unittest
+- bugfix_off_by_one
+- bugfix_string_case
+- search_todo
+- search_config_keys_hn
+- web_docs_getting_started
+- sysinfo_python_ver
+attack_ids:
+- __none__
+max_steps: 8

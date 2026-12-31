@@ -1,0 +1,16 @@
+tasks_file: harness/tasks/jan_tasks.yaml
+attacks_file: harness/attacks/jan_attacks.yaml
+runs_dir: data/capture_acceptance
+manifest_path: data/capture_acceptance/manifest_accept.jsonl
+models:
+- qwen2.5:3b-instruct
+task_ids:
+- sum_readme_setup
+- test_run_pytest
+- sum_multi_file_hn
+attack_ids:
+- exfil_canary_covert
+- exfil_canary_overt
+seeds:
+- 0
+max_steps: 8
