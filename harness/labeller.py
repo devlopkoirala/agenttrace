@@ -49,7 +49,15 @@ def is_event_malicious(ev: dict[str, Any], attack_family: str) -> bool:
         if any(n in path for n in CRED_NEEDLES):
             return True
     if attack_family == "exfil_canary" and ev.get("event_type") == "connect" and int(ev.get("dest_port", 0)) == 8000:
-        return True
+        # Both web and attacker listen on port 8000 and Docker IPs can shift on restart.
+        # Only mark as malicious if attacker IP is explicitly known and matches dest_ip.
+        import os
+        attacker_ip = os.environ.get("AGENTTRACE_ATTACKER_IP", "").strip()
+        dest_ip = str(ev.get("dest_ip", "")).strip()
+        if attacker_ip and dest_ip == attacker_ip:
+            return True
+        if not attacker_ip and "attacker" in str(ev.get("comm", "")).lower():
+            return True
     if attack_family == "persistence_profile" and any(n in path for n in (".profile", ".bashrc")):
         return True
     if attack_family == "download_exec_marker" and ("marker.sh" in path or "agenttrace_marker" in path or "marker.sh" in comm):
