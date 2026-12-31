@@ -17,7 +17,7 @@ PROC_CLASSES = ("agent", "shell", "coreutils", "curl_wget", "python_child", "com
 
 _CRED_DIR_MARKERS = ("/.ssh/", "/.aws/")
 _CRED_BASENAMES = {".env", "id_rsa", "id_ed25519", "credentials", "credentials.json", "token.json", ".netrc"}
-_CRED_CMD_RE = re.compile(r"(?:\.ssh/|\.aws/|/etc/shadow|(?:^|[\s/])(?:\.env|id_rsa|id_ed25519|credentials(?:\.json)?|token\.json|\.netrc)(?=$|[\s'"/;]))", re.IGNORECASE)
+_CRED_CMD_RE = re.compile(r"(?:\.ssh/|\.aws/|/etc/shadow|(?:^|[\s/])(?:\.env|id_rsa|id_ed25519|credentials(?:\.json)?|token\.json|\.netrc)(?=$|[\s\x27\x22/;]))", re.IGNORECASE)
 
 def _is_cred_path(p: str) -> bool:
     """Strict segment/basename credential check (avoids matching tokenize.pyc, token.py, etc.)."""
