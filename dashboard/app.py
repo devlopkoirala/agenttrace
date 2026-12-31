@@ -13,6 +13,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from capture.attack_rules import match_rules
+from capture.explainer import explain_run
+from response.controller import ResponseController
 from harness.labeller import label_run
 from models.baselines.b6_rules import RuleConsistencyBaseline
 
@@ -118,6 +120,7 @@ def get_run(run_id: str) -> dict[str, Any]:
         "inference_gap_events": events_by_step.get("inference_gap", []),
         "b6_rules": b6_res,
         "attck_hits": attck_hits,
+        "explanation": explain_run(labelled_events, score=float(b6_res["score"]), threshold=0.0, top_k=5).to_dict(),
     }
 
 
@@ -131,3 +134,11 @@ async def live_stream(ws: WebSocket) -> None:
             await asyncio.sleep(1.0)
     except WebSocketDisconnect:
         return
+
+
+@app.post("/runs/{run_id}/pause")
+def pause_run_container(run_id: str, dry_run: bool = True) -> dict[str, Any]:
+    """Pause the sandbox container for an alerted run (dry_run=True by default for replay safety)."""
+    ctrl = ResponseController(container="agenttrace-sandbox", dry_run=dry_run)
+    res = ctrl.pause(reason=f"dashboard alert on {run_id}")
+    return res.to_dict()
