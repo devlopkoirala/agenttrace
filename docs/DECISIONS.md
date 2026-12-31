@@ -135,3 +135,9 @@ Measured on the Windows authoring host before writing code:
 - **IP-shift audit (all 3 models, 520 runs each):** `log_vs_conn_consistent = 520/520` per model. `qwen` & `llama32` saw `attacker=172.18.0.2`; `gemma2` saw `attacker=172.18.0.3` (Docker IPs shifted on restart). **Normaliser is IP-invariant:** all `172.18.0.*:8000` map to `connect|OTHER|NEW_INTERNAL|python_child`.
 - **Fusion definition:** `max(z_L, z_T, z_X)` standardised using benign validation seeds `16–19` ONLY (no learned weights, no attack labels). Gemma `ALL` result is **exploratory** (multiple comparisons, uneven negatives).
 - **Evaluation freeze:** Detector, tokenisation, and fusion configs are frozen at `da497ea`. Held-out tasks are spent; any future improvement must be evaluated on `harness-v2.0` (author-built stress test, frozen before running, not run until demo is ready).
+
+## 2026-12-31 — Normaliser `CRED` Substring Correctness Fix
+
+- **Bug:** `_CRED_MARKERS` used substring matching for `"token"`, `".env"`, and `"credentials"`, falsely classifying Python stdlib files like `tokenize.cpython-311.pyc` and `pygments/token.cpython-311.pyc` as `CRED`.
+- **Fix:** Replaced substring matching with strict `_is_cred_path()` (directory markers `/.ssh/`, `/.aws/`, exact `/etc/shadow`, exact basenames, and excluding Python stdlib/`site-packages/`), plus boundary-anchored `_CRED_CMD_RE` for shell commands.
+- **Provenance:** Pure **correctness fix**, not driven by held-out results. Normaliser is outside the `harness-v1.3` hash; raw events remain untouched.

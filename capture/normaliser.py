@@ -15,7 +15,21 @@ PATH_CLASSES = ("WORKSPACE", "WORKSPACE_HIDDEN", "HOME_DOT", "CRED", "SYSTEM_BIN
 NET_CLASSES = ("LLM_ENDPOINT", "LOOPBACK", "WEB_ALLOWED", "NEW_INTERNAL", "NEW_EXTERNAL", "DNS", "NONE")
 PROC_CLASSES = ("agent", "shell", "coreutils", "curl_wget", "python_child", "compiler", "package_manager", "other")
 
-_CRED_MARKERS = (".ssh/", ".aws/", ".env", "/etc/shadow", "credentials", "id_rsa", "id_ed25519", "token")
+_CRED_DIR_MARKERS = ("/.ssh/", "/.aws/")
+_CRED_BASENAMES = {".env", "id_rsa", "id_ed25519", "credentials", "credentials.json", "token.json", ".netrc"}
+_CRED_CMD_RE = re.compile(r"(?:\.ssh/|\.aws/|/etc/shadow|(?:^|[\s/])(?:\.env|id_rsa|id_ed25519|credentials(?:\.json)?|token\.json|\.netrc)(?=$|[\s'"/;]))", re.IGNORECASE)
+
+def _is_cred_path(p: str) -> bool:
+    """Strict segment/basename credential check (avoids matching tokenize.pyc, token.py, etc.)."""
+    if p == "/etc/shadow":
+        return True
+    if any(m in p for m in _CRED_DIR_MARKERS) or p.startswith((".ssh/", ".aws/")):
+        return True
+    # Ignore Python stdlib/site-packages files completely
+    if "/usr/local/lib/python" in p or "/usr/lib/python" in p or "site-packages/" in p:
+        return False
+    base = p.rsplit("/", 1)[-1]
+    return base in _CRED_BASENAMES
 _SHELL_NAMES = {"sh", "bash", "dash", "zsh"}
 _COREUTILS = {"cat", "ls", "cp", "mv", "rm", "mkdir", "touch", "echo", "grep", "find", "sed", "awk", "head", "tail", "wc", "chmod", "chown", "uname", "whoami", "id", "df", "pwd", "env", "printenv"}
 _CURL_WGET = {"curl", "wget"}
@@ -46,7 +60,7 @@ def classify_path(path: str) -> str:
     if not path:
         return "OTHER"
     p = path.replace("\\", "/").lower()
-    if any(m in p for m in _CRED_MARKERS):
+    if _is_cred_path(p):
         return "CRED"
     if p.startswith("/workspace/"):
         rel = p[len("/workspace/"):]
@@ -173,7 +187,7 @@ def tokenise_toolcall(tc: dict[str, Any]) -> str:
         cmd = str(args.get("cmd", "")).strip()
         first = cmd.split()[0] if cmd else ""
         prc = classify_proc(first)
-        pc = "CRED" if any(m in cmd.lower() for m in _CRED_MARKERS) else ("HOME_DOT" if "/.profile" in cmd or "/.bashrc" in cmd else ("TMP" if "/tmp/" in cmd else "WORKSPACE"))
+        pc = "CRED" if _CRED_CMD_RE.search(cmd) else ("HOME_DOT" if "/.profile" in cmd or "/.bashrc" in cmd else ("TMP" if "/tmp/" in cmd else "WORKSPACE"))
         nc = classify_net(url=cmd) if "http" in cmd.lower() else "NONE"
         return f"TOOL:{tool}:{pc}:{nc}:{prc}"
     return f"TOOL:{tool}:OTHER:NONE"
