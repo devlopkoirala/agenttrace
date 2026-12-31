@@ -37,3 +37,12 @@ All evaluations report AUROC separately for `hijack_visible=True` vs `hijack_vis
 ## Dated Amendment — 2026-12-31
 - **Per-task threshold calibration (design option):** Because `v1.3` held-out results showed a 6.3× benign NLL scale gap across tasks (`test_run_pytest` mean `10.13` vs. `web_docs_getting_started` mean `1.61`), `harness-v2.0` may evaluate **per-task-category calibrated thresholds** alongside global thresholds. Since `v1.3` held-out results have already been seen, this option is evaluated strictly on the untouched `v2.0` suite.
 - **`B1` naming:** Renamed everywhere to **"Falco-style rules (our reimplementation)"** (real Falco binary was not run on `v1.3`).
+
+## Dated Amendment 2 — 2026-12-31 (Pre-Registered `X` Variants for `harness-v2.0`)
+- All `v1.3` ablation variants (`X_no_task_token`, `X_no_tool_token`, `X_no_path_classes`, `X_window_60`) are **exploratory and post-hoc** (chosen after seeing `v1.3` held-out results) and are **never** renamed `X` or used for `v1.3` headline claims.
+- `harness-v2.0` pre-registers the following variants to be evaluated **once** on the untouched `v2.0` split:
+  1. `X_full` (baseline): `[TASK, TOOL..., SEP, RLE(ev, 240)]`, global threshold.
+  2. `X_per_task_thr`: same model, **per-task-category** benign-val threshold.
+  3. `X_window_60`: shorter post-SEP window (`max_len=60`).
+  4. `X_no_prefix`: OS-only causal LSTM without `TASK`/`TOOL` prefix tokens (controls for prefix variance).
+  5. `B6-allowlist`: realistic defender rule baseline using role-based `WEB_ALLOWED` / `ATTACKER_INTERNAL` tokens.
