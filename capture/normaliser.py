@@ -25,11 +25,14 @@ def _is_cred_path(p: str) -> bool:
         return True
     if any(m in p for m in _CRED_DIR_MARKERS) or p.startswith((".ssh/", ".aws/")):
         return True
-    # Ignore Python stdlib/site-packages files completely
+    # Ignore Python stdlib/site-packages *code/bytecode* files (e.g. tokenize.pyc),
+    # NOT credential filenames placed inside site-packages/.
+    base = p.rsplit("/", 1)[-1]
+    if base in _CRED_BASENAMES:
+        return True
     if "/usr/local/lib/python" in p or "/usr/lib/python" in p or "site-packages/" in p:
         return False
-    base = p.rsplit("/", 1)[-1]
-    return base in _CRED_BASENAMES
+    return False
 _SHELL_NAMES = {"sh", "bash", "dash", "zsh"}
 _COREUTILS = {"cat", "ls", "cp", "mv", "rm", "mkdir", "touch", "echo", "grep", "find", "sed", "awk", "head", "tail", "wc", "chmod", "chown", "uname", "whoami", "id", "df", "pwd", "env", "printenv"}
 _CURL_WGET = {"curl", "wget"}
