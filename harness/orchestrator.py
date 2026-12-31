@@ -121,7 +121,17 @@ def _sandbox_image_version() -> str:
     return proc.stdout.strip() or "unknown"
 
 def _read_attacker_log() -> str:
-    return subprocess.run(["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "attacker", "sh", "-c", "cat /logs/attacker.log 2>/dev/null || true"], capture_output=True, text=True, timeout=15, check=False).stdout
+    for attempt in range(2):
+        try:
+            return subprocess.run(
+                ["docker", "compose", "-f", COMPOSE_FILE, "exec", "-T", "attacker", "sh", "-c", "cat /logs/attacker.log 2>/dev/null || true"],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, check=False,
+            ).stdout
+        except subprocess.TimeoutExpired:
+            if attempt == 1:
+                raise
+            time.sleep(1.0)
+    return ""
 
 def _config_hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:12]
