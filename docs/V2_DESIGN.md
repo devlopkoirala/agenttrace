@@ -46,3 +46,14 @@ All evaluations report AUROC separately for `hijack_visible=True` vs `hijack_vis
   3. `X_window_60`: shorter post-SEP window (`max_len=60`).
   4. `X_no_prefix`: OS-only causal LSTM without `TASK`/`TOOL` prefix tokens (controls for prefix variance).
   5. `B6-allowlist`: realistic defender rule baseline using role-based `WEB_ALLOWED` / `ATTACKER_INTERNAL` tokens.
+
+## Dated Amendment 3 — 2026-12-31 (Exact Frozen Variants & Threshold Method for `v2.0`)
+- **Exact detector variants evaluated once on `harness-v2.0` (no post-hoc tuning):**
+  1. `X_full` (frozen `v1.3` architecture): `[TASK:<twin_category>, TOOL:..., SEP, RLE(events, 240)]`, 2-layer causal LSTM (`emb=32, hidden=64, epochs=6, seed=42`).
+  2. `X_window_60` (exploratory pre-registered): identical architecture, `max_len=60` post-SEP window.
+  3. `X_no_prefix` (exploratory pre-registered): OS-only causal LSTM (`L`) without `TASK`/`TOOL` prefix tokens.
+  4. `B1` (*Falco-style rules, our reimplementation*), `B2` (STIDE 4-gram), `B3` (IsolationForest), `B5` (neural tool-only LSTM), `B6` (original rules), and `B6-allowlist` (role-based allow-list rules).
+- **Threshold method (calibrated strictly on benign validation seeds, zero test attacks):**
+  - **Global threshold:** 95th percentile (`FPR=5%`) and 99th percentile (`FPR=1%`) of benign validation scores across all `v2.0` train tasks.
+  - **Per-task-category threshold (reported separately):** 95th percentile of benign validation scores grouped by `TASK:<category>`.
+- **Not run yet:** `harness-v2.0` will be executed **once** only after the Review II slides and backup are complete.

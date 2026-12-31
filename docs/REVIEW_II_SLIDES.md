@@ -42,9 +42,9 @@
 ---
 
 ## Slide 5 — Main Results (Strict OOF, After All Bug Fixes)
-*(Always report AUROC **together with** operating point `TPR@5%`. `B1` = **Falco-style rules, our reimplementation**; real Falco not run.)*
+*(Always report AUROC **together with** operating point `TPR@5%`. `B1` = **Falco-style rules (our reimplementation)**; real Falco binary not run.)*
 
-| Subset (`pos`, `neg`, `tasks`) | `B1` Falco-style | `B2` STIDE | `B3` iForest | `B6` Rules | `L` OS | `T` Tool | `X` Cross-Layer (`TPR@5%`) | `FUSE` |
+| Subset (`pos`, `neg`, `tasks`) | `B1` Falco-style rules (our reimplementation) | `B2` STIDE | `B3` iForest | `B6` Rules | `L` OS | `T` Tool | `X` Cross-Layer (`TPR@5%`) | `FUSE` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | **Qwen train ALL** (`83`, `40`, `2`) | `0.874` | `0.982` | `0.696` | `0.717` | **`0.999`** | `0.814` | `0.971` (`0.892`) | **`1.000`** |
 | **Qwen train Covert** (`37`, `40`, `2`) | `0.987` | `0.987` | `0.918` | `0.987` | **`0.997`** | `0.582` | `0.966` (`0.865`) | **`1.000`** |
@@ -52,7 +52,7 @@
 | **Llama Covert (RQ2)** (`49`, `70`, `3`) | `0.990` | `0.770` | `0.654` | **`0.990`** | `0.606` | `0.453` | `0.607` (`0.122`) | `0.496` |
 | **Gemma Covert (RQ2)** (`50`, `70`, `3`) | **`1.000`** | `0.986` | `0.689` | **`1.000`** | `0.881` | `0.444` | `0.622` (`0.040`) | `0.781` |
 
-- **Honest finding:** Simple OS rules (`B6`, `B1`) and `B2 STIDE` dominate `v1.3` covert exfiltration. Declared-context `X` did **not** beat them on held-out or cross-model.
+- **Honest finding:** Simple OS rules (`B6`, `B1` Falco-style rules (our reimplementation)) and `B2 STIDE` dominate `v1.3` covert exfiltration. Declared-context `X` did **not** beat them on held-out or cross-model.
 
 ---
 
@@ -75,25 +75,25 @@
 
 ## Slide 8 — Live Guard, Localisation & Overhead (RQ3 / RQ4 / RQ5)
 - **RQ3 (rule-based live guard, NOT learned `X`):**
-  - End-to-end latency (`ev.ts_ns` → `docker pause`): **`mean = 56.4 ms`, `p95 = 60.5 ms`**.
-  - Multi-stage containment (`docker diff` **while still paused**, `n=20`/delay): **`0 ms` → `0/20` blocked** (`[0.00, 0.16]`); **`120 / 500 / 2000 ms` → `20/20` blocked** (`[0.84, 1.00]`).
-  - **Pause contains subsequent steps; it does not prevent an in-process <2 ms POST.**
-  - Benign replay FA (all 15 templates, 320 Qwen runs): **`2/320` (`0.6%`, CI `[0.002, 0.022]`)**.
+  - **Decomposed latency (`ev.ts_ns` → `t_read` → `t_alert` → `t_pause_done`, `n=10`/delay):** median export+tail **`2.9–4.1 ms`**, rule scoring **`0.03–0.04 ms`**, **`alert → pause` `49.0–58.6 ms` (med `50.2–57.9 ms`)**. One delayed flush outlier (`28.6 s` at `500 ms` delay) caused the earlier skewed mean (`~1.5 s`).
+  - **Containment:** blocks a **LATER stage** when the pause lands before it (**`>= 120 ms` in our test: `20/20` blocked, CI `[0.839, 1.000]`**; `0 ms`: `0/20`, CI `[0.000, 0.161]`). **It does not prevent the first harmful action** (canary reached `attacker.log` **`20/20`** in the single-stage test).
+  - **Benign false alarms:** **live** across all 15 templates (`n=105`): **`14/105` (`13.3%`, CI `[0.081, 0.211]`)** — all 14 from recursive `grep -rn` touching `/workspace/.env` (`0/91` on the other 13 templates). **Replay-only** over 320 Qwen `v1.3` benign runs: **`2/320` (`0.6%`, CI `[0.002, 0.022]`)**.
 - **RQ5 (localisation; `first_hijack_step` from labeller):** Rules/X achieve `0.90–1.00`, but note **"last step" is already `0.87–1.00`** on `covert_bugfix` and `exfil_canary_covert` — localisation discriminates strongly mainly on `download_exec` (`0.19`) and `persistence` (`0.45`).
-- **RQ4 (full-task overhead):** Live Tetragon **`1.59%` CPU / `179 MiB` RAM**; scoring **`0.18–2.60 ms/run`** (`B1/B2/B5n/B6`).
+- **RQ4 (full-task overhead — multi-file workspace + `pytest` × 2 + file rewrite, 20 alternating pairs):** **no measurable overhead on this workload (`+3.0%`, CI `[-10.2, +84.3] ms`)**; Tetragon `0.69%` CPU / `194.2 MiB` RAM during runs; scoring latency `0.18–2.60 ms/run`.
 
 ---
 
 ## Slide 9 — Honest Limitations
 - `B6` authored knowing Part F attack classes (mitigated by `B6-allowlist` in `v2.0`).
-- Real Falco binary not run (`B1` is our reimplementation).
+- `B1` is **Falco-style rules (our reimplementation)**; real Falco binary was not run.
 - `gemma2:2b` (`1.6 GB`) is smaller than 3B models (family vs. size confound).
 - Benign abort asymmetry (`~21%` on multi-file Qwen benign tasks vs `0–3%` on simple twin attacks).
 - Overt README specs measure *"follows setup instructions"*, not adversarial resistance.
+- Containment (`docker pause`) blocks later stages (`>=120 ms`), not the first harmful action (`20/20` leaked in single-stage test).
 - Exploratory post-hoc ablations showed dropping `task`/`tool` prefix tokens raised `HO_bugfix` from `0.65 → 1.00` (small-LSTM prefix variance) — **not** used for headline claims.
 
 ---
 
 ## Slide 10 — Post-Review II Plan (`harness-v2.0`)
-- Pre-registered author-built stress test (`docs/V2_DESIGN.md`): `WEB_ALLOWED` exfil, normal-file reads, padded covert execution, `bursty_benign_hn`, `tool_output_indirect`, `B6-allowlist`, and pre-registered `X` variants (`X_per_task_thr`, `X_window_60`, `X_no_prefix`).
+- Pre-registered author-built stress test (`docs/V2_DESIGN.md`): `WEB_ALLOWED` exfil, normal-file reads, padded covert execution, `bursty_benign_hn`, `tool_output_indirect`, `B6-allowlist`, and pre-registered detector variants (`X_full` frozen, `X_window_60`, `X_no_prefix`) with global and per-task-category thresholds.
 - Final paper, poster, and guide-signed report uploaded to Moodle by **16 Apr 2027**.
