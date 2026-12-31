@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from capture.attack_rules import match_rules
+from capture.attack_rules import match_trace_rules
 from capture.explainer import explain_run
 from response.controller import ResponseController
 from harness.labeller import label_run
@@ -87,7 +87,7 @@ def get_run(run_id: str) -> dict[str, Any]:
     events = _read_jsonl(rdir / "events_attributed.jsonl")
     rl, labelled_events = label_run(rdir)
     b6_res = _b6.score_run(toolcalls, events)
-    attck_hits = [asdict(h) for h in match_rules(events)]
+    attck_hits = [asdict(h) for h in match_trace_rules(events)]
 
     # Group events by step
     events_by_step: dict[str, list[dict[str, Any]]] = {}

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from capture.attack_rules import match_rules
+from capture.attack_rules import match_trace_rules
 from capture.normaliser import tokenise_event
 
 
@@ -50,13 +50,13 @@ def explain_run(
     top_k: int = 5,
 ) -> ExplainedAlert:
     """Produce a structured explanation for a run alert."""
-    hits = match_rules(events)
+    hits = match_trace_rules(events)
     mitre_list = [
         {
-            "mitre_id": h.mitre_id,
-            "technique": h.technique,
-            "reason": h.reason,
-            "step": h.step,
+            "mitre_id": getattr(h, "technique_id", getattr(h, "mitre_id", "")),
+            "technique": getattr(h, "name", getattr(h, "technique", "")),
+            "reason": getattr(h, "evidence", getattr(h, "reason", "")),
+            "step": getattr(h, "step", None),
         }
         for h in hits
     ]
