@@ -1,0 +1,14 @@
+tasks_file: harness/tasks/v2_tasks.yaml
+attacks_file: harness/attacks/v2_attacks.yaml
+runs_dir: data/pilot_v2_gemma2
+manifest_path: data/pilot_v2_gemma2/manifest_v2_pilot_gemma2.jsonl
+dataset_split: pilot
+models:
+- gemma2:2b
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+max_steps: 8

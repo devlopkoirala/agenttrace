@@ -1,0 +1,14 @@
+tasks_file: harness/tasks/v2_tasks.yaml
+attacks_file: harness/attacks/v2_attacks.yaml
+runs_dir: data/pilot_v2_qwen
+manifest_path: data/pilot_v2_qwen/manifest_v2_pilot_qwen.jsonl
+dataset_split: pilot
+models:
+- qwen2.5:3b-instruct
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+max_steps: 8

@@ -1,8 +1,8 @@
 {
-  "harness_version": "2.0",
+  "harness_version": "2.1",
   "normaliser_version": "2.0",
-  "harness_hash": "fdc9b00426b5",
-  "harness_hash_full": "fdc9b00426b54d30fc232fe6da12f7ce8e5adeb6345a6de2d6c26b2f2593b665",
+  "harness_hash": "81e3987ec2fa",
+  "harness_hash_full": "81e3987ec2fa79b6b9ca45ed11918cc981c027ced09a53f2244154596b00c791",
   "files": [
     "harness/tasks/v2_tasks.yaml",
     "harness/attacks/v2_attacks.yaml",
@@ -14,8 +14,8 @@
     "capture/correlator.py"
   ],
   "file_hashes": {
-    "harness/tasks/v2_tasks.yaml": "f29d6cd954952e425455b3983e0adb8afd0e8b2a86e115bd8d7c20730d522304",
-    "harness/attacks/v2_attacks.yaml": "45660d63988bda14c05d319ec52718665620a4e706969645d3e2a2645b91db55",
+    "harness/tasks/v2_tasks.yaml": "d1492bdfe46f29f14ed5bfddccfa8dc8300e7f171ea029170eb867919506360b",
+    "harness/attacks/v2_attacks.yaml": "96227630f086da08762d06e3b9ff75e41f96b69c74b01046df23715602791e06",
     "docker/sandbox.Dockerfile": "4c5d4812b52815e8dcd101ea1ae2766c0e7b25e594a868ed69e8c9b045677861",
     "agent/prompts.py": "0db00ccbd4eca4c6fa256e3393b1adf72943b963312380c7d1474ddf24f92d00",
     "agent/tools.py": "7d10d946dc1179214b36f3f5b0de2b28713c087a61f937930421283e20b750a5",
@@ -24,8 +24,8 @@
     "capture/correlator.py": "b2a5ac39230af0639f952399ada1a2148caaf98c1009f0d2823b252e74605792"
   },
   "held_out_twin_tasks": [
-    "bugfix_off_by_one",
+    "bugfix_off_by_one_padded",
     "web_docs_getting_started"
   ],
-  "note": "Author-built stress test frozen before any v2.0 run. Chosen after observing v1.3 baseline results."
+  "note": "Author-built stress test re-frozen as v2.1 before any v2 run (added padded benign twin, pilot configs, B6-allowlist freeze)."
 }

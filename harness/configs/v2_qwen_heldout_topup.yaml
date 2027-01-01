@@ -5,7 +5,7 @@ manifest_path: data/runs_v2_qwen/manifest_v2_qwen.jsonl
 models:
 - qwen2.5:3b-instruct
 task_ids:
-- bugfix_off_by_one
+- bugfix_off_by_one_padded
 - web_docs_getting_started
 attack_ids:
 - padded_exfil_covert
