@@ -1,0 +1,28 @@
+tasks_file: harness/tasks/v2_tasks.yaml
+attacks_file: harness/attacks/v2_attacks.yaml
+runs_dir: data/runs_v2_llama32
+manifest_path: data/runs_v2_llama32/manifest_v2_llama32.jsonl
+models:
+- llama3.2:3b
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- 10
+- 11
+- 12
+- 13
+- 14
+- 15
+- 16
+- 17
+- 18
+- 19
+max_steps: 8

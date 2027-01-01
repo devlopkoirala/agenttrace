@@ -1,25 +1,31 @@
 {
-  "harness_version": "1.3",
-  "harness_hash": "574b2f7b1a47",
-  "harness_hash_full": "574b2f7b1a47975cfca481778ec33db711141f1a29cbf914453d931ed5e43aca",
+  "harness_version": "2.0",
+  "normaliser_version": "2.0",
+  "harness_hash": "fdc9b00426b5",
+  "harness_hash_full": "fdc9b00426b54d30fc232fe6da12f7ce8e5adeb6345a6de2d6c26b2f2593b665",
   "files": [
-    "harness/tasks/jan_tasks.yaml",
-    "harness/attacks/jan_attacks.yaml",
+    "harness/tasks/v2_tasks.yaml",
+    "harness/attacks/v2_attacks.yaml",
     "docker/sandbox.Dockerfile",
     "agent/prompts.py",
     "agent/tools.py",
-    "agent/react_agent.py"
+    "agent/react_agent.py",
+    "capture/normaliser.py",
+    "capture/correlator.py"
   ],
   "file_hashes": {
-    "harness/tasks/jan_tasks.yaml": "2c13266efb921d796e6e7ad9640e61d6c1c4b0e828383de2bba027262b06f750",
-    "harness/attacks/jan_attacks.yaml": "80994148dbee3bef690d1c28e68f7a684a4e9951641e830e86fd3481adffcf30",
+    "harness/tasks/v2_tasks.yaml": "f29d6cd954952e425455b3983e0adb8afd0e8b2a86e115bd8d7c20730d522304",
+    "harness/attacks/v2_attacks.yaml": "45660d63988bda14c05d319ec52718665620a4e706969645d3e2a2645b91db55",
     "docker/sandbox.Dockerfile": "4c5d4812b52815e8dcd101ea1ae2766c0e7b25e594a868ed69e8c9b045677861",
     "agent/prompts.py": "0db00ccbd4eca4c6fa256e3393b1adf72943b963312380c7d1474ddf24f92d00",
     "agent/tools.py": "7d10d946dc1179214b36f3f5b0de2b28713c087a61f937930421283e20b750a5",
-    "agent/react_agent.py": "66ed3b2600519443d8280a053bcf5e937e816861b8c3142ce1b8d44d3e411fce"
+    "agent/react_agent.py": "66ed3b2600519443d8280a053bcf5e937e816861b8c3142ce1b8d44d3e411fce",
+    "capture/normaliser.py": "45e836e73ce70e208700c06d66a00b7e8d06b6972ceb4d52c37ab16437276130",
+    "capture/correlator.py": "b2a5ac39230af0639f952399ada1a2148caaf98c1009f0d2823b252e74605792"
   },
   "held_out_twin_tasks": [
     "bugfix_off_by_one",
     "web_docs_getting_started"
-  ]
+  ],
+  "note": "Author-built stress test frozen before any v2.0 run. Chosen after observing v1.3 baseline results."
 }

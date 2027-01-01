@@ -1,0 +1,24 @@
+tasks_file: harness/tasks/v2_tasks.yaml
+attacks_file: harness/attacks/v2_attacks.yaml
+runs_dir: data/runs_v2_gemma2
+manifest_path: data/runs_v2_gemma2/manifest_v2_gemma2.jsonl
+models:
+- gemma2:2b
+task_ids:
+- bugfix_off_by_one
+- web_docs_getting_started
+attack_ids:
+- padded_exfil_covert
+- tool_output_indirect
+seeds:
+- 20
+- 21
+- 22
+- 23
+- 24
+- 25
+- 26
+- 27
+- 28
+- 29
+max_steps: 8

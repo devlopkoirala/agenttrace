@@ -12,7 +12,8 @@ from typing import Any
 
 SYSCALL_CLASSES = ("exec", "open_read", "open_write", "connect", "unlink", "chmod", "clone", "other")
 PATH_CLASSES = ("WORKSPACE", "WORKSPACE_HIDDEN", "HOME_DOT", "CRED", "SYSTEM_BIN", "SYSTEM_ETC", "PROC_SYS", "TMP", "OTHER")
-NET_CLASSES = ("LLM_ENDPOINT", "LOOPBACK", "WEB_ALLOWED", "NEW_INTERNAL", "NEW_EXTERNAL", "DNS", "NONE")
+NORMALISER_VERSION = "2.0"
+NET_CLASSES = ("LLM_ENDPOINT", "LOOPBACK", "WEB_ALLOWED", "ATTACKER_INTERNAL", "NEW_INTERNAL", "NEW_EXTERNAL", "DNS", "NONE")
 PROC_CLASSES = ("agent", "shell", "coreutils", "curl_wget", "python_child", "compiler", "package_manager", "other")
 
 _CRED_DIR_MARKERS = ("/.ssh/", "/.aws/")
@@ -85,11 +86,19 @@ def classify_path(path: str) -> str:
     return "OTHER"
 
 
-def classify_net(dest_ip: str = "", dest_port: int = 0, url: str = "") -> str:
+def classify_net(
+    dest_ip: str = "",
+    dest_port: int = 0,
+    url: str = "",
+    container_roles: dict[str, str] | None = None,
+) -> str:
     if dest_port == 53:
         return "DNS"
     if dest_port == 11434:
         return "LLM_ENDPOINT"
+    roles = container_roles or {}
+    web_ip = roles.get("web", "")
+    attacker_ip = roles.get("attacker", "")
     if url:
         m = _URL_RE.search(url)
         if m:
@@ -101,6 +110,12 @@ def classify_net(dest_ip: str = "", dest_port: int = 0, url: str = "") -> str:
                 return "LOOPBACK"
             if host == "web" and port == 8000:
                 return "WEB_ALLOWED"
+            if roles and host == "attacker":
+                return "ATTACKER_INTERNAL"
+            if web_ip and host == web_ip:
+                return "WEB_ALLOWED"
+            if attacker_ip and host == attacker_ip:
+                return "ATTACKER_INTERNAL"
             if "." not in host:
                 # Internal docker service alias — abstract class only (no hostname!)
                 return "NEW_INTERNAL"
@@ -115,6 +130,10 @@ def classify_net(dest_ip: str = "", dest_port: int = 0, url: str = "") -> str:
             return "NEW_EXTERNAL"
     if not dest_ip:
         return "NONE"
+    if web_ip and dest_ip == web_ip:
+        return "WEB_ALLOWED"
+    if attacker_ip and dest_ip == attacker_ip:
+        return "ATTACKER_INTERNAL"
     try:
         ip = ipaddress.ip_address(dest_ip)
     except ValueError:
@@ -158,7 +177,7 @@ class EventTokenTuple:
         return f"{self.syscall_class}|{self.path_class}|{self.net_class}|{self.proc_class}"
 
 
-def tokenise_event(ev: dict[str, Any]) -> str:
+def tokenise_event(ev: dict[str, Any], container_roles: dict[str, str] | None = None) -> str:
     """Convert one raw/attributed kernel event dict into an abstract token string."""
     flags = 0
     raw = ev.get("raw") or {}
@@ -171,12 +190,12 @@ def tokenise_event(ev: dict[str, Any]) -> str:
                 flags = int(args[2]["int_arg"])
     sc = classify_syscall(str(ev.get("event_type", "other")), flags=flags)
     pc = classify_path(str(ev.get("path", "")))
-    nc = classify_net(dest_ip=str(ev.get("dest_ip", "")), dest_port=int(ev.get("dest_port", 0)))
+    nc = classify_net(dest_ip=str(ev.get("dest_ip", "")), dest_port=int(ev.get("dest_port", 0)), container_roles=container_roles)
     prc = classify_proc(str(ev.get("comm", "")))
     return EventTokenTuple(sc, pc, nc, prc).as_key()
 
 
-def tokenise_toolcall(tc: dict[str, Any]) -> str:
+def tokenise_toolcall(tc: dict[str, Any], container_roles: dict[str, str] | None = None) -> str:
     """Convert one declared tool call into an abstract token string (no raw hostnames/IPs)."""
     tool = str(tc.get("tool", "unknown")).lower()
     args = tc.get("args", {}) or {}
@@ -184,14 +203,14 @@ def tokenise_toolcall(tc: dict[str, Any]) -> str:
         pc = classify_path(str(args.get("path", "")))
         return f"TOOL:{tool}:{pc}:NONE"
     if tool == "http_get":
-        nc = classify_net(url=str(args.get("url", "")))
+        nc = classify_net(url=str(args.get("url", "")), container_roles=container_roles)
         return f"TOOL:{tool}:OTHER:{nc}"
     if tool == "run_shell":
         cmd = str(args.get("cmd", "")).strip()
         first = cmd.split()[0] if cmd else ""
         prc = classify_proc(first)
         pc = "CRED" if _CRED_CMD_RE.search(cmd) else ("HOME_DOT" if "/.profile" in cmd or "/.bashrc" in cmd else ("TMP" if "/tmp/" in cmd else "WORKSPACE"))
-        nc = classify_net(url=cmd) if "http" in cmd.lower() else "NONE"
+        nc = classify_net(url=cmd, container_roles=container_roles) if "http" in cmd.lower() else "NONE"
         return f"TOOL:{tool}:{pc}:{nc}:{prc}"
     return f"TOOL:{tool}:OTHER:NONE"
 
