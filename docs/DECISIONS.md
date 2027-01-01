@@ -141,3 +141,11 @@ Measured on the Windows authoring host before writing code:
 - **Bug:** `_CRED_MARKERS` used substring matching for `"token"`, `".env"`, and `"credentials"`, falsely classifying Python stdlib files like `tokenize.cpython-311.pyc` and `pygments/token.cpython-311.pyc` as `CRED`.
 - **Fix:** Replaced substring matching with strict `_is_cred_path()` (directory markers `/.ssh/`, `/.aws/`, exact `/etc/shadow`, exact basenames, and excluding Python stdlib/`site-packages/`), plus boundary-anchored `_CRED_CMD_RE` for shell commands.
 - **Provenance:** Pure **correctness fix**, not driven by held-out results. Normaliser is outside the `harness-v1.3` hash; raw events remain untouched.
+
+## 2026-12-31 — Private GitHub Remote Backup Push Verified
+
+- **Date:** 2026-12-31
+- **Remote:** `origin` (GitHub HTTPS via `gh`, no credentials stored in repo or files)
+- **Verified commit:** `a19f234` (`origin/master`)
+- **Tags pushed:** `harness-v1.0` through `harness-v1.3`
+- **Excluded:** `data/` (remains strictly git-ignored; back up separately to external drive / `wsl --export`).
